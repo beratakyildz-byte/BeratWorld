@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>beratworld</title>
+<meta name="description" content="beratworld — tarayıcıda oynanan küçük piksel oyunlar.">
+<meta name="theme-color" content="#17121f">
+<link rel="icon" type="image/png" href="zindanvebuyuler/icon-192.png">
+<style>
+  :root{--bg:#17121f;--panel:#251d33;--panel2:#2f2541;--line:#0c0912;--hi:#4a3d63;--txt:#efe6d8;--mut:#a99cb8;--gold:#ffcf40;--grn:#5fd17a}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font-family:"Segoe UI","Trebuchet MS",Tahoma,sans-serif}
+  body{background-image:radial-gradient(#221a2e 1px,transparent 1px);background-size:6px 6px}
+  .wrap{max-width:1000px;margin:0 auto;padding:48px 18px 40px}
+  header{text-align:center;margin-bottom:40px}
+  h1{margin:0;font-family:Consolas,"Courier New",monospace;font-weight:900;font-size:clamp(38px,8vw,72px);letter-spacing:4px;color:var(--gold);
+     text-shadow:4px 4px 0 #6a3a10,0 0 24px rgba(255,190,60,.25)}
+  h1 span{color:var(--txt);text-shadow:4px 4px 0 #3a2f52}
+  .tag{margin-top:10px;color:var(--mut);font-family:Consolas,monospace;letter-spacing:3px;font-size:13px;text-transform:uppercase}
+  .stars{display:flex;justify-content:center;gap:8px;margin-top:14px}
+  .stars i{width:8px;height:8px;background:var(--gold);display:block;box-shadow:0 0 0 2px #6a3a10;animation:blink 1.6s steps(2) infinite}
+  .stars i:nth-child(2){animation-delay:.4s}.stars i:nth-child(3){animation-delay:.8s}
+  @keyframes blink{50%{opacity:.25}}
+  .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px}
+  .card{display:flex;flex-direction:column;background:var(--panel);border:3px solid var(--line);box-shadow:inset 0 3px 0 var(--hi),0 6px 0 #0c0912;
+        text-decoration:none;color:inherit;transition:transform .12s}
+  a.card:hover{transform:translateY(-4px)}
+  a.card:hover .play{background:#8f6a14}
+  .shot{aspect-ratio:16/9;background:#120e18 center/cover no-repeat;border-bottom:3px solid var(--line);image-rendering:pixelated;position:relative}
+  .soon .shot{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#1d2a18 0 12px,#22321c 12px 24px)}
+  .soon .shot b{font-family:Consolas,monospace;font-size:44px;color:#7ac25a;text-shadow:3px 3px 0 #0c0912}
+  .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .body h2{margin:0;font-family:Consolas,monospace;letter-spacing:2px;color:var(--gold);font-size:22px}
+  .body p{margin:0;color:var(--mut);font-size:14px;line-height:1.5;flex:1}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips span{font-size:11px;border:1px solid var(--line);background:#1a1424;padding:2px 7px;color:#d8c8ef}
+  .play{align-self:flex-start;margin-top:4px;font-weight:700;letter-spacing:1px;padding:8px 16px;background:#7a5a10;border:2px solid var(--line);
+        box-shadow:inset 0 2px 0 #b08a20,inset 0 -2px 0 #4a3608;color:#fff}
+  .soon .play{background:#3b2f52;box-shadow:inset 0 2px 0 #5a4a7a,inset 0 -2px 0 #2a2140;color:var(--mut)}
+  .note{margin-top:34px;text-align:center;color:var(--mut);font-size:13px;line-height:1.6}
+  footer{margin-top:30px;text-align:center;color:#6f6385;font-family:Consolas,monospace;font-size:12px;letter-spacing:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>berat<span>world</span></h1>
+    <div class="tag">Küçük oyunlar · Tarayıcıda oyna</div>
+    <div class="stars"><i></i><i></i><i></i></div>
+  </header>
+
+  <main class="games">
+    <a class="card" href="zindanvebuyuler/">
+      <div class="shot" style="background-image:url('zindanvebuyuler/onizleme.jpg')"></div>
+      <div class="body">
+        <h2>ZİNDAN VE BÜYÜLER</h2>
+        <div class="chips"><span>Dükkân</span><span>Zindan</span><span>Üretim</span><span>Yarı idle</span></div>
+        <p>Kahramanlarını zindanlara gönder, getirdikleri malzemelerle silah ve zırh üret. Ürettiklerini sat ya da kahramanlarına giydir. Eşsiz taşlarla efsanevi silahlar döv.</p>
+        <span class="play">OYNA ▶</span>
+      </div>
+    </a>
+
+    <a class="card" href="tarlaidle/">
+      <div class="shot" style="background-image:url('tarlaidle/onizleme.jpg')"></div>
+      <div class="body">
+        <h2>TARLA IDLE</h2>
+        <div class="chips"><span>Al-Sat</span><span>Çiftlik</span><span>Idle</span></div>
+        <p>Hâlde kabzımal olarak başla: elmayı üçe al, beşe sat. Para biriktikçe yeni meyveler aç, tezgâhtar tut, sonra kendi tarlana ve ahırına geç.</p>
+        <span class="play">OYNA ▶</span>
+      </div>
+    </a>
+  </main>
+
+  <div class="note">İlerlemen bu cihazda, bu tarayıcıda otomatik kaydedilir.<br>Başka bir cihaza taşımak için oyun içindeki ☰ menüsünden kaydını indirip orada yükleyebilirsin.</div>
+  <footer>© beratworld</footer>
+</div>
+</body>
+</html>

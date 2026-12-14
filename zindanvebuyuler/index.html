@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zindan ve Büyüler</title>
+<style>
+:root{
+  --bg:#17121f; --panel:#251d33; --panel2:#2f2541; --line:#0c0912; --hi:#4a3d63;
+  --txt:#efe6d8; --mut:#a99cb8; --gold:#ffcf40; --red:#e05555; --grn:#5fd17a; --yel:#f0c040; --blu:#6fb7ff; --pur:#c38bff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI","Trebuchet MS",Tahoma,sans-serif;font-size:14px}
+body{background-image:radial-gradient(#221a2e 1px,transparent 1px);background-size:6px 6px}
+img.px,canvas.px{image-rendering:pixelated;image-rendering:crisp-edges}
+button{font-family:inherit;font-size:13px;cursor:pointer;color:var(--txt);background:#3b2f52;border:2px solid var(--line);box-shadow:inset 0 2px 0 #5a4a7a,inset 0 -2px 0 #2a2140;padding:5px 10px;border-radius:2px}
+button:hover:not(:disabled){background:#4a3b66}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.gold{background:#7a5a10;box-shadow:inset 0 2px 0 #b08a20,inset 0 -2px 0 #4a3608}
+button.gold:hover:not(:disabled){background:#8f6a14}
+button.green{background:#25603a;box-shadow:inset 0 2px 0 #3a8a55,inset 0 -2px 0 #163a24}
+button.green:hover:not(:disabled){background:#2d7346}
+button.red{background:#6a2424;box-shadow:inset 0 2px 0 #8f3a3a,inset 0 -2px 0 #401414}
+button.small{padding:2px 7px;font-size:12px}
+select{font-family:inherit;background:#1d1628;color:var(--txt);border:2px solid var(--line);padding:3px;font-size:12px}
+.wrap{max-width:1280px;margin:0 auto;padding:10px 14px 40px}
+header{display:flex;align-items:center;gap:16px;background:var(--panel);border:3px solid var(--line);box-shadow:inset 0 3px 0 var(--hi);padding:8px 14px;position:sticky;top:0;z-index:20}
+.logo{font-family:Consolas,"Courier New",monospace;font-weight:900;font-size:20px;letter-spacing:2px;white-space:nowrap;color:var(--gold);text-shadow:3px 3px 0 #6a3a10,0 0 12px rgba(255,190,60,.25)}
+.logo small{display:block;font-size:10px;letter-spacing:2px;color:var(--mut);text-shadow:none}
+.stat{display:flex;align-items:center;gap:6px;font-family:Consolas,monospace;font-size:18px;font-weight:bold;background:#1a1424;border:2px solid var(--line);padding:4px 10px}
+.stat img{width:24px;height:24px}
+.spacer{flex:1}
+.homelink{font-size:11px;color:var(--mut);text-decoration:none;font-family:Consolas,monospace;writing-mode:vertical-rl;transform:rotate(180deg);border-right:2px solid var(--line);padding-left:6px}
+.homelink:hover{color:var(--gold)}
+nav{display:flex;gap:4px;margin:10px 0}
+nav button{flex:1;padding:8px 4px;font-weight:600;letter-spacing:.5px}
+nav button.on{background:#7a5a10;box-shadow:inset 0 2px 0 #b08a20,inset 0 -2px 0 #4a3608;color:#fff}
+nav .badge{display:inline-block;background:var(--red);color:#fff;border-radius:8px;font-size:11px;padding:0 6px;margin-left:4px}
+.panel{background:var(--panel);border:3px solid var(--line);box-shadow:inset 0 3px 0 var(--hi);padding:10px 12px;margin-bottom:10px}
+.panel h2{margin:0 0 8px;font-family:Consolas,monospace;font-size:15px;letter-spacing:2px;text-transform:uppercase;color:var(--gold)}
+.panel h3{margin:4px 0 6px;font-size:14px}
+.grid{display:grid;gap:10px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.card{background:var(--panel2);border:2px solid var(--line);box-shadow:inset 0 2px 0 #3d3155;padding:8px 10px;position:relative}
+.row{display:flex;align-items:center;gap:8px}
+.col{display:flex;flex-direction:column;gap:4px}
+.mut{color:var(--mut)}.small{font-size:12px}.tiny{font-size:11px}
+.good{color:var(--grn)}.bad{color:var(--red)}.warn{color:var(--yel)}.goldt{color:var(--gold)}
+.bar{height:8px;background:#120e18;border:1px solid var(--line);position:relative;overflow:hidden}
+.bar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#7ae08f,#3fa35a)}
+.bar.xp>i{background:linear-gradient(#8fc8ff,#3a78c8)}
+.bar.q>i{background:linear-gradient(#ffd86a,#c08a20)}
+.bar.inj>i{background:linear-gradient(#ff8a8a,#b03030)}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--line);background:#1a1424;margin:1px 2px 1px 0;border-radius:2px}
+.tag.magic{color:var(--pur)}.tag.trait{color:#ffd9a0}
+.slot{display:flex;align-items:center;gap:6px;background:#1a1424;border:2px dashed #3d3155;padding:3px 6px;min-height:36px;cursor:pointer}
+.slot:hover{border-color:#6a5a8a}
+.slot.locked{cursor:default;opacity:.7}
+.ico{width:32px;height:32px;flex:none}
+.ico.sm{width:22px;height:22px}
+.ico.lg{width:44px;height:44px}
+.hero-sprite{width:60px;height:90px;flex:none;background:radial-gradient(ellipse at 50% 92%,rgba(0,0,0,.45) 0 30%,transparent 32%)}
+.hero-sprite.sm{width:36px;height:54px}
+.gemglow-yakut{box-shadow:0 0 0 2px #e0433a inset}
+.gemglow-safir{box-shadow:0 0 0 2px #3d8ee0 inset}
+.gemglow-zumrut{box-shadow:0 0 0 2px #3bc46a inset}
+.gemglow-ruh{box-shadow:0 0 0 2px #a35de0 inset}
+.legend{box-shadow:0 0 0 2px #ffcf40 inset,0 0 12px rgba(255,207,64,.35)}
+.itemname.q1{color:#9fe3ff}.itemname.q2{color:#ffb7f0}.itemname.leg{color:var(--gold);font-weight:bold}
+.zone{display:flex;flex-direction:column;gap:6px}
+.zone .art{width:100%;height:auto;aspect-ratio:3/1;border:2px solid var(--line);display:block}
+.zone.locked .art{filter:grayscale(1) brightness(.35)}
+.zone.locked{opacity:.85}
+.matgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.mat{display:flex;align-items:center;gap:6px;background:var(--panel2);border:2px solid var(--line);padding:4px 6px}
+.mat b{font-family:Consolas,monospace;font-size:15px}
+table.list{width:100%;border-collapse:collapse}
+table.list td,table.list th{padding:4px 6px;border-bottom:1px solid #3a2f4d;text-align:left;vertical-align:middle}
+table.list th{font-size:12px;color:var(--mut);font-weight:600}
+.recipe{display:grid;grid-template-columns:36px 1fr auto;gap:8px;align-items:center;background:#1f1830;border:2px solid var(--line);padding:5px 7px;margin-bottom:5px}
+.recipe.locked{opacity:.45}
+.craftgrid{columns:2 420px;column-gap:10px}
+.craftgrid>.panel{break-inside:avoid;margin-bottom:10px!important;display:block}
+.craftgrid>.panel.row{display:flex}
+.need{font-size:12px}
+.need span{margin-right:8px;white-space:nowrap}
+.need img{width:16px;height:16px;vertical-align:-3px}
+.log{max-height:520px;overflow:auto;font-size:13px}
+.log div{padding:3px 4px;border-bottom:1px solid #2e2540}
+.log .d{color:var(--mut);font-family:Consolas,monospace;margin-right:6px}
+#modal{position:fixed;inset:0;background:rgba(8,5,12,.75);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:40px 10px;overflow:auto}
+#modal.on{display:flex}
+#modal .box{background:var(--panel);border:3px solid var(--line);box-shadow:inset 0 3px 0 var(--hi),0 10px 40px #000;max-width:760px;width:100%;padding:14px 16px}
+#modal .box h2{margin:0 0 10px;font-family:Consolas,monospace;color:var(--gold);letter-spacing:2px}
+.ev{display:flex;gap:10px;align-items:center;padding:6px 4px;border-bottom:1px solid #3a2f4d}
+.ev .big{font-size:20px;width:28px;text-align:center}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;z-index:60;pointer-events:none}
+#toast div{background:#1d1628;border:2px solid var(--line);box-shadow:inset 0 2px 0 var(--hi);padding:6px 14px;font-size:13px;animation:fade 3.2s forwards}
+@keyframes fade{0%{opacity:0;transform:translateY(8px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+.pickrow{display:grid;grid-template-columns:40px 1fr 90px 90px 90px auto;gap:8px;align-items:center;padding:6px;border-bottom:1px solid #3a2f4d}
+.pickrow.sel{background:#3a2f52}
+.chance{font-family:Consolas,monospace;font-weight:bold}
+.kbd{font-family:Consolas,monospace;background:#1a1424;border:1px solid var(--line);padding:0 5px;font-size:11px}
+.cust{display:flex;gap:8px;align-items:center;background:var(--panel2);border:2px solid var(--line);padding:6px;margin-bottom:6px}
+.empty{color:var(--mut);font-style:italic;padding:8px}
+.pips{font-family:Consolas,monospace;color:var(--gold);letter-spacing:1px}
+.seg{display:inline-flex;border:2px solid var(--line)}
+.seg button{border:0;box-shadow:none;border-radius:0}
+.seg button.on{background:#7a5a10}
+.hdrbtns{display:flex;gap:6px}
+.quests-mini .qm{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #3a2f4d}
+@media (max-width:900px){.g3,.g2{grid-template-columns:1fr}.pickrow{grid-template-columns:40px 1fr 70px 70px auto}.pickrow .hidem{display:none}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17121f">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zindan ve Büyüler">
+</head>
+<body>
+<div class="wrap">
+  <header id="hdr"></header>
+  <nav id="nav"></nav>
+  <main id="view"></main>
+</div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+
+<script>
+'use strict';
+/* =====================================================================
+   ZİNDAN VE BÜYÜLER
+   Tek dosya, çevrimdışı çalışır. Kayıt: tarayıcı (localStorage) + dosya.
+   ===================================================================== */
+
+// ---------- yardımcılar ----------
+const R = Math.random;
+const rint = (a,b)=>a+Math.floor(R()*(b-a+1));
+const rnd = (a,b)=>a+R()*(b-a);
+const pick = a=>a[Math.floor(R()*a.length)];
+const clamp = (x,a,b)=>Math.max(a,Math.min(b,x));
+const fmt = n=>Math.round(n).toLocaleString('tr-TR');
+const pct = x=>{const v=x*100; return (v>0&&v<1?v.toFixed(1):Math.round(v))+'%';};
+const $ = id=>document.getElementById(id);
+function wpick(list){ let t=0; for(const [,w] of list) t+=w; let r=R()*t; for(const [k,w] of list){ r-=w; if(r<=0) return k; } return list[list.length-1][0]; }
+
+// =====================================================================
+//  VERİ
+// =====================================================================
+const MATS = {
+  demir:{n:'Demir Cevheri',t:1,k:'maden',v:4},  celik:{n:'Çelik Külçesi',t:2,k:'maden',v:12},  mithril:{n:'Mithril',t:3,k:'maden',v:35},
+  cam:{n:'Çam Odunu',t:1,k:'odun',v:4},          mese:{n:'Meşe Odunu',t:2,k:'odun',v:12},       kadim:{n:'Kadim Odun',t:3,k:'odun',v:35},
+  hamderi:{n:'Ham Deri',t:1,k:'deri',v:4},       sertderi:{n:'Sert Deri',t:2,k:'deri',v:12},    ejderderi:{n:'Ejder Derisi',t:3,k:'deri',v:35},
+  keten:{n:'Keten',t:1,k:'kumas',v:4},           ipek:{n:'İpek',t:2,k:'kumas',v:12},            buyuipek:{n:'Büyülü İpek',t:3,k:'kumas',v:35},
+  sifaot:{n:'Şifalı Ot',t:1,k:'ot',v:4},         ayotu:{n:'Ay Otu',t:2,k:'ot',v:12},            yildiz:{n:'Yıldız Çiçeği',t:3,k:'ot',v:35},
+};
+const MT = {maden:['demir','celik','mithril'],odun:['cam','mese','kadim'],deri:['hamderi','sertderi','ejderderi'],kumas:['keten','ipek','buyuipek'],ot:['sifaot','ayotu','yildiz']};
+const MAT_ICON = {maden:'ore',odun:'log',deri:'hide',kumas:'cloth',ot:'herb'};
+const MAT_COL = {maden:['#8a7f76','#c4ced6','#7fe6f5'],odun:['#b07a40','#7a4a22','#d6c48a'],deri:['#b5804f','#7d5c3c','#c8402f'],kumas:['#dccfb0','#f3f0ff','#b884f0'],ot:['#5cc05c','#7ab8f0','#f5d84a']};
+
+const CATS = {
+  kilic:{n:'Kılıç',slot:'weapon',crafter:'demirci',main:'maden',sec:'odun',icon:'sword',names:['Demir Kılıç','Çelik Kılıç','Mithril Kılıç','Şampiyon Kılıcı']},
+  hancer:{n:'Hançer',slot:'weapon',crafter:'demirci',main:'maden',sec:'deri',icon:'dagger',names:['Demir Hançer','Çelik Hançer','Mithril Hançer','Suikastçı Hançeri']},
+  agir:{n:'Ağır Zırh',slot:'armor',crafter:'zirhci',main:'maden',sec:'deri',icon:'plate',names:['Demir Zırh','Çelik Zırh','Mithril Zırh','Kale Zırhı']},
+  yay:{n:'Yay',slot:'weapon',crafter:'marangoz',main:'odun',sec:'kumas',icon:'bow',names:['Çam Yay','Meşe Yay','Kadim Yay','Fırtına Yayı']},
+  asa:{n:'Asa',slot:'weapon',crafter:'marangoz',main:'odun',sec:'ot',icon:'staff',names:['Çam Asa','Meşe Asa','Kadim Asa','Kâhin Asası']},
+  deri:{n:'Deri Zırh',slot:'armor',crafter:'terzi',main:'deri',sec:'kumas',icon:'leather',names:['Ham Deri Yelek','Sert Deri Zırh','Ejder Derisi Zırh','Gölge Zırhı']},
+  cubbe:{n:'Cübbe',slot:'armor',crafter:'terzi',main:'kumas',sec:'ot',icon:'robe',names:['Keten Cübbe','İpek Cübbe','Büyülü Cübbe','Başbüyücü Cübbesi']},
+};
+const REQ_LVL=[0,1,3,5,8], CRAFT_DAYS=[0,1,1,2,3];
+const WEAP=[0,8,18,32,50], ARM=[0,7,16,28,44];
+const TIER_COL=['#000','#a39a90','#d8e2ea','#6fd8ef','#c38bff','#ffcf40'];
+const TIER_NAME=['','Sıradan','Kaliteli','Nadir','Destansı','Efsanevi'];
+const QUAL=[{n:'',m:1},{n:'İyi',m:1.15},{n:'Usta İşi',m:1.35}];
+
+function recipeMats(cat,tier){
+  const c=CATS[cat], M=MT[c.main], S2=MT[c.sec];
+  if(tier===1) return {[M[0]]:3,[S2[0]]:1};
+  if(tier===2) return {[M[1]]:3,[S2[0]]:2};
+  if(tier===3) return {[M[2]]:3,[S2[1]]:2};
+  return {[M[2]]:6,[S2[2]]:3};
+}
+const matValue = m=>Object.entries(m).reduce((s,[k,n])=>s+MATS[k].v*n,0);
+const baseValue = (cat,tier)=>Math.round(matValue(recipeMats(cat,tier))*2.0);
+
+const POTIONS = {
+  sifa:{n:'Şifa İksiri',mats:{sifaot:3},lvl:1,days:1,v:30,col:'#e0505a',d:'Yaralı bir kahramanı anında iyileştirir (kahraman kartından kullanılır).'},
+  guc:{n:'Güç İksiri',mats:{ayotu:2,sifaot:2},lvl:3,days:1,v:75,col:'#f08a30',slot:true,d:'İksir yuvasında: o görev boyunca +%20 güç.'},
+  hiz:{n:'Hız İksiri',mats:{ayotu:3,keten:2},lvl:4,days:1,v:90,col:'#40d0e0',slot:true,d:'İksir yuvasında: görev 1 gün kısa sürer.'},
+  hayat:{n:'Hayat İksiri',mats:{yildiz:2,ayotu:3},lvl:6,days:2,v:250,col:'#ffd84a',slot:true,d:'İksir yuvasında: ölümü engeller, kahraman ağır yaralı döner.'},
+};
+
+const GEMS = {
+  yakut:{n:'Yakut',col:'#e8473c',pre:['Kıvılcım','Alev','Ateş','Magma','Güneş'],d:t=>`+${GEM_FLAT[t]} saldırı`},
+  safir:{n:'Safir',col:'#3f93ea',pre:['Kırağı','Buz','Ayaz','Buzul','Kutup'],d:t=>`+${GEM_FLAT[t]} savunma`},
+  zumrut:{n:'Zümrüt',col:'#3bc96a',pre:['Filiz','Yaprak','Orman','Kadim','Dünya'],d:t=>`+%${3*t} başarı, +%${8*t} ganimet`},
+  ruh:{n:'Ruh Taşı',col:'#a960e8',pre:['Fısıltı','Hayalet','Ruh','Ölümsüz','Ebedi'],d:t=>`ölüm riski −%${15*t}, +%${12*t} tecrübe`},
+};
+const GEM_FLAT=[0,5,11,19,30,45], GEM_VAL=[0,40,100,250,600,1500];
+const ROMAN=['','I','II','III','IV','V'];
+
+const LEGENDS = {
+  ejderhakiran:{n:'Ejderhakıran',cat:'kilic',gem:['yakut',5],mats:{mithril:8,ejderderi:4},atk:85,def:0,eff:{boss:.25},d:'Boss savaşlarında +%25 güç'},
+  yildizasa:{n:'Yıldız Asası',cat:'asa',gem:['yakut',4],mats:{kadim:6,yildiz:4},atk:80,def:0,eff:{magic:.25},d:'Büyülü bölgelerde ek +%25 güç'},
+  golgedans:{n:'Gölgedans',cat:'hancer',gem:['ruh',4],mats:{mithril:6,buyuipek:3},atk:66,def:0,eff:{loot:.5,gem:1},d:'+%50 ganimet, taş bulma şansı 2 kat'},
+  ruzgar:{n:'Rüzgârın Sesi',cat:'yay',gem:['zumrut',4],mats:{kadim:8,buyuipek:3},atk:70,def:0,eff:{speed:1},d:'Görevler 1 gün kısa sürer'},
+  buzulkale:{n:'Buzul Kalesi',cat:'agir',gem:['safir',5],mats:{mithril:10,ejderderi:3},atk:0,def:80,eff:{death:.6},d:'Ölüm riski −%60'},
+  ebedicubbe:{n:'Ebedi Cübbe',cat:'cubbe',gem:['ruh',5],mats:{buyuipek:8,yildiz:4},atk:0,def:62,eff:{xp:.5,death:.5},d:'+%50 tecrübe, ölüm riski −%50'},
+  gecepelerin:{n:'Gece Pelerini',cat:'deri',gem:['zumrut',5],mats:{ejderderi:8,buyuipek:3},atk:0,def:66,eff:{succ:.1},d:'+%10 başarı şansı'},
+};
+const LEG_LVL = t=>2*t-1; // T4 taş: 7. seviye, T5 taş: 9. seviye
+
+const CLASSES = {
+  warrior:{n:'Warrior',weap:['kilic'],arm:['agir'],atk:[6,2],def:[8,3],d:'Tank. Yaralanma ve ölüm riski yarıya iner.'},
+  mage:{n:'Mage',weap:['asa'],arm:['cubbe'],atk:[10,3.5],def:[3,1],d:'Büyülü bölgelerde +%30 güç. Kırılgan.'},
+  rogue:{n:'Rogue',weap:['hancer'],arm:['deri'],atk:[7,2.5],def:[5,1.5],d:'+%40 ganimet, eşsiz taş bulma şansı 2 kat.'},
+  ranger:{n:'Ranger',weap:['yay'],arm:['deri'],atk:[8,3],def:[4,1.5],d:'Görevler 1 gün kısa sürer.'},
+  cleric:{n:'Cleric',weap:['asa'],arm:['cubbe','agir'],atk:[4,1.5],def:[7,2.5],d:'Grup görevinde takıma +%15 güç, grup yaraları yarı sürer.'},
+  bard:{n:'Bard',weap:['hancer','yay'],arm:['deri','cubbe'],atk:[5,1.8],def:[4,1.5],d:'Başarılı dönüşte 3 gün boyunca dükkân satışları +%20.'},
+  paladin:{n:'Paladin',weap:['kilic'],arm:['agir'],atk:[8,2.8],def:[9,3.2],d:'Ölüm riski yarı. Grup görevinde takıma +%10 güç.'},
+};
+const TRAITS = {
+  sansli:{n:'Şanslı',d:'+%6 başarı şansı'},
+  guclu:{n:'Güçlü',d:'+%12 güç'},
+  dayanikli:{n:'Dayanıklı',d:'Yaralar yarı sürede iyileşir'},
+  hirsli:{n:'Hırslı',d:'+%50 tecrübe'},
+  acgozlu:{n:'Açgözlü',d:'+%30 ganimet, ama kiralaması pahalı'},
+  temkinli:{n:'Temkinli',d:'−%8 güç, ölüm riski −%60'},
+  gozukara:{n:'Gözü Kara',d:'+%15 güç, ölüm riski +%50'},
+};
+
+const ZONES = [
+  {n:'Fısıldayan Orman',diff:15,days:1,gold:6,drops:[['cam',4],['hamderi',3],['sifaot',3]],gems:['zumrut','safir'],boss:'Yaşlı Kurt Anası',
+   art:{sky:['#79c3e6','#d4f1ff'],far:'#5a9465',near:'#2f5d3a',deco:'pine',sun:'#fff3b0'}},
+  {n:'Terk Edilmiş Maden',diff:25,days:1,gold:17,drops:[['demir',5],['cam',2],['keten',2]],gems:['yakut','ruh'],boss:'Maden Golemi',
+   art:{sky:['#4f4064','#b0849a'],far:'#6b5a4c',near:'#3d3128',deco:'mine',sun:'#ffb070'}},
+  {n:'Goblin Bataklığı',diff:40,days:2,gold:31,drops:[['hamderi',3],['keten',3],['sifaot',3],['demir',2],['ayotu',1]],gems:['zumrut','yakut'],boss:'Goblin Şefi Grubnak',
+   art:{sky:['#56663a','#b5c172'],far:'#435030',near:'#2a3822',deco:'reed',water:'#3d5e4a'}},
+  {n:'Kayıp Kütüphane',diff:55,days:2,gold:48,magic:true,drops:[['keten',3],['ipek',3],['ayotu',3],['mese',2]],gems:['ruh','safir'],boss:'Lanetli Kütüphaneci',
+   art:{sky:['#18142f','#3d2f6b'],far:'#2a2350',near:'#17122b',deco:'pillar',stars:true,moon:'#e8e0ff'}},
+  {n:'Demir Tepeler',diff:75,days:2,gold:67,drops:[['celik',4],['mese',3],['sertderi',3],['demir',2]],gems:['yakut','zumrut'],boss:'Demir Dev',
+   art:{sky:['#c27a52','#f6cf92'],far:'#7c5c4c',near:'#463631',deco:'rock',sun:'#fff0c0'}},
+  {n:'Buzlu Geçit',diff:95,days:3,gold:88,drops:[['sertderi',3],['ipek',3],['celik',2],['mithril',1],['ayotu',1]],gems:['safir','ruh'],boss:'Buz Trolü',
+   art:{sky:['#9fd2ee','#eef9ff'],far:'#dcebf6',near:'#8fbad4',deco:'icepine',snow:true}},
+  {n:'Ay Tapınağı',diff:120,days:3,gold:111,magic:true,drops:[['buyuipek',3],['yildiz',3],['ayotu',2],['mithril',1]],gems:['ruh','safir'],boss:'Ay Rahibesi',
+   art:{sky:['#0c1630','#2a3d6b'],far:'#24305a',near:'#121a34',deco:'pillar',stars:true,moon:'#f2f2ff'}},
+  {n:'Kadim Koru',diff:150,days:3,gold:136,drops:[['kadim',4],['yildiz',2],['ejderderi',1],['buyuipek',1],['mese',2]],gems:['zumrut','yakut'],boss:'Kadim Ent',
+   art:{sky:['#2c5536','#86b97e'],far:'#1f472a',near:'#10301b',deco:'bigtree'}},
+  {n:'Volkan Ağzı',diff:185,days:4,gold:162,drops:[['mithril',4],['ejderderi',3],['kadim',1]],gems:['yakut','ruh'],boss:'Lav Ejderi',
+   art:{sky:['#320e0e','#b0391e'],far:'#4a1a14',near:'#1c0b09',deco:'lava'}},
+  {n:'Ejder Yuvası',diff:230,days:4,gold:190,magic:true,drops:[['mithril',2],['ejderderi',3],['kadim',2],['buyuipek',2],['yildiz',1]],gems:['safir','zumrut'],boss:'Kızıl Ejder Kraliçesi',
+   art:{sky:['#240c24','#8a2a3a'],far:'#3a1a2a',near:'#160812',deco:'bones',stars:true,moon:'#ff7a6a'}},
+];
+// eşsiz taş haritası: T1: bölge 1-2, T2: 3-4, T3: 5-6, T4: 7-8, T5: 9-10 — her bölgede 2 tür
+const zoneGemTier = zi=>Math.ceil((zi+1)/2);
+
+const CRAFTERS = {
+  demirci:{n:'Demirci',cats:['kilic','hancer'],cost:0,apron:'#6b4a2f',tool:'hammer'},
+  zirhci:{n:'Zırhçı',cats:['agir'],cost:250,apron:'#5b6470',tool:'hammer'},
+  marangoz:{n:'Marangoz',cats:['yay','asa'],cost:0,apron:'#8a6a3a',tool:'saw'},
+  terzi:{n:'Terzi',cats:['deri','cubbe'],cost:0,apron:'#7a3a5a',tool:'needle'},
+  simyaci:{n:'Simyacı',cats:['potion'],cost:150,apron:'#2f6a5a',tool:'flask'},
+};
+const CRAFTER_ORDER=['demirci','zirhci','marangoz','terzi','simyaci'];
+const SLOT_COST=[0,0,0,0,500,1500,4000]; // index = mevcut slot sayısı
+const MAX_SLOTS=7, MAX_HERO_LVL=25, MAX_CRAFT_LVL=10;
+const qMax = ()=>3+(S.up&&S.up.tezgah?2:0);
+const custMax = ()=>4+(S.up&&S.up.vitrin?2:0);
+const UPGRADES = {
+  tezgah:{n:'Geniş Tezgâhlar',cost:2000,d:'Her zanaatkârın iş sırası 3\'ten 5\'e çıkar.'},
+  vitrin:{n:'Gösterişli Vitrin',cost:1500,d:'Aynı anda 6 müşteri bekleyebilir, müşteriler daha sık gelir.'},
+  hazine:{n:'Hazine Odası',cost:6000,d:'Pazardan 3. kademe malzeme alınabilir (tanesi 90 altın).'},
+};
+function craftFee(job){ if(job.kind==='eq') return Math.round(baseValue(job.cat,job.tier)*.2)+(job.gem?Math.round(GEM_VAL[job.gem.t]*.25):0); if(job.kind==='pot') return Math.round(POTIONS[job.p].v*.15); return 600; }
+const trainCost = h=>25*h.lvl*h.lvl;
+const xpNeed = L=>20+8*L*L;
+const cxpNeed = L=>40*L;
+
+const NAMES=['Alpagu','Börü','Kayra','Tolun','Bilge','Ayaz','Tuğrul','Çağrı','Aybars','Bumin','Kutalmış','Sungur','Tarhan','Togan','Yalvaç','Erkut','Alkım','Börte','Umay','Tomris','Altuncan','Gökçe','Akınay','Saruca','Kızılca','Atsız','Burkay','Cengiz','Ilbars','Kağan','Korkut','Mete','Oktay','Sançar','Tekin','Temür','Tutkun','Uluğ','Yağmur','Yula','Almıla','Aydeniz','Banu','Çolpan','Ece','Gökbörü','Işıkay','Kaya','Kurtuluş','Orhun','Seçil','Tansu','Toygun','Ülker','Yıldırım','Bozkurt','Arslan','Doğan','Şahin','Tunç'];
+const EPITH=['Demirpençe','Karakılıç','Kurtyürek','Gölgeadım','Taşyürek','Yıldızgöz','Kızılsaç','Ayışığı','Rüzgârpençe','Karakış','Altınok','Kartalgöz','Ateşdil','Buzkıran','Ejderavcı','Kanlıbalta','Gökkalkan','Sessizok','Kuzgunkanat','Demirkol','Tunçbilek','Yaylaçeken','Sisyürüyen','Kemikkıran','Şimşekok','Ulukurt','Karabulut','Akbörü','Kızılkalkan','Gecegözü'];
+const VILLAGERS=['Fırıncı Hasan','Çiftçi Ayşe','Muhafız Kemal','Tüccar Nuri','Avcı Leyla','Şövalye Adayı Emre','Gezgin Rıza','Köy Ağası','Maceracı Lena','Yaşlı Büyücü Feyyaz','Paralı Asker Dorn','Kaptan Selim','Kervan Başı Zehra','Elçi Marek','Kâşif Ada'];
+const HAIR=['#3b2a1e','#6b4423','#c8a050','#1f1f2e','#a0442a','#d9d3c7','#e0c070'];
+const SKIN=['#f2c49b','#d9a066','#a86b3c','#7a4a2a','#f7d9c4','#e8b48a'];
+
+// =====================================================================
+//  PİKSEL GRAFİKLER
+// =====================================================================
+const SPR_CACHE = {};
+function shade(hex,amt){
+  let c=hex.replace('#',''); if(c.length===3) c=c.split('').map(x=>x+x).join('');
+  let r=parseInt(c.substr(0,2),16),g=parseInt(c.substr(2,2),16),b=parseInt(c.substr(4,2),16);
+  const f=v=>clamp(Math.round(amt>0? v+(255-v)*amt : v*(1+amt)),0,255);
+  return '#'+[f(r),f(g),f(b)].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+function gridToURL(grid,w,h){
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  const x=cv.getContext('2d');
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++){ const c=grid[j*w+i]; if(c){ x.fillStyle=c; x.fillRect(i,j,1,1);} }
+  return cv.toDataURL();
+}
+// --- kahraman / köylü sprite'ları (12x18) ---
+const HEADS = {
+  warrior:['.....rr.....','....oMMo....','...oMMMMo...','..oMMMMMMo..','..oMmmmmMo..','..oMesseMo..','..oMssssMo..','...oMssMo...','....oooo....'],
+  mage:   ['.....oo.....','....oPPo....','...oPPyPo...','..oPPPPPPo..','.oPPPPPPPPo.','..owesseho..'.replace('h','w'),'..owsssswo..','...owwwwo...','....owwo....'],
+  rogue:  ['............','....oooo....','...oGGGGo...','..oGGGGGGo..','..oGGGGGGo..','..oGesseGo..','..oGKKKKGo..','...oGKKGo...','....oooo....'],
+  ranger: ['........f...','....ooooff..','...oCCCCo...','..oCCCCCCCo.','..ohhhhhho..','..ohesseho..','..ohssssho..','...oossoo...','............'],
+  cleric: ['............','....oooo....','...oWWWWo...','..oWWYYWWo..','..oWWWWWWo..','..oWesseWo..','..oWssssWo..','...oWssWo...','....oooo....'],
+  bard:   ['......ff....','...ooooof...','..oRRRRRRo..','..ohhhhhho..','..ohhhhhho..','..ohesseho..','..ohssssho..','...oossoo...','............'],
+  paladin:['.....WW.....','....oYYo....','...oYYYYo...','..oYYYYYYo..','..oYmmmmYo..','..oYesseYo..','..oYssssYo..','...oYssYo...','....oooo....'],
+  villager:['............','....oooo....','...ohhhho...','..ohhhhhho..','..ohhhhhho..','..ohesseho..','..ohssssho..','...oossoo...','............'],
+};
+const BODIES = {
+  tunic:['..oAAAAAAo..','.oAAABBAAAo.','.sAAABBAAAs.','..okkkkkko..','..oAAAAAAo..','..oLLooLLo..','..oLLooLLo..','..obboobbo..','..oooooooo..'],
+  robe: ['..oAAAAAAo..','.oAAABBAAAo.','.sAAABBAAAs.','..oAkkkkAo..','..oAABBAAo..','.oAAABBAAAo.','.oAAABBAAAo.','.oAAAAAAAAo.','..oooooooo..'],
+  apron:['..oAAAAAAo..','.oAABBBBAAo.','.sAABBBBAAs.','..oABBBBAo..','..oABBBBAo..','..oLLooLLo..','..oLLooLLo..','..obboobbo..','..oooooooo..'],
+};
+const LOOKS = {
+  warrior:{body:'tunic',pal:{M:'#a7b2bd',m:'#58616c',r:'#d63c3c',A:'#8a96a2',B:'#b8322f'},w:'sword'},
+  mage:{body:'robe',pal:{P:'#4b3aa0',y:'#ffd84a',w:'#e8e4f0',A:'#4b3aa0',B:'#ffd84a'},w:'staff'},
+  rogue:{body:'tunic',pal:{G:'#2f4a36',K:'#1d1d24',A:'#3d3a30',B:'#6b2f2f',L:'#2a2420'},w:'dagger'},
+  ranger:{body:'tunic',pal:{C:'#3f7a3a',f:'#e85050',A:'#4f7a3a',B:'#9a7a4a'},w:'bow'},
+  cleric:{body:'robe',pal:{W:'#f0ece0',Y:'#e8b840',A:'#eae4d4',B:'#e8b840'},w:'holy'},
+  bard:{body:'tunic',pal:{R:'#c0392b',f:'#f5e050',A:'#d06a2a',B:'#f5d050',L:'#3a2a4a'},w:'lute'},
+  paladin:{body:'tunic',pal:{Y:'#e8c040',m:'#7a5a10',W:'#ffffff',A:'#c8d0d8',B:'#2f5fb3'},w:'sword',shield:true},
+};
+const WOVER = {
+  sword:[[11,3,'#e8eef4'],[11,4,'#e8eef4'],[11,5,'#e8eef4'],[11,6,'#e8eef4'],[11,7,'#e8eef4'],[11,8,'#e8eef4'],[11,9,'#e8eef4'],[10,10,'#e8b84a'],[11,10,'#e8b84a'],[11,11,'#6b4423'],[11,12,'#6b4423']],
+  staff:[[11,1,'#6ff0ff'],[11,2,'#6ff0ff'],[10,2,'#b0ffff'],...[3,4,5,6,7,8,9,10,11,12,13,14,15,16].map(y=>[11,y,'#7a4f2a'])],
+  holy:[[11,1,'#ffe070'],[10,2,'#ffe070'],[11,2,'#fff6c0'],...[3,4,5,6,7,8,9,10,11,12,13,14,15,16].map(y=>[11,y,'#8a5f2a'])],
+  dagger:[[11,7,'#e8eef4'],[11,8,'#e8eef4'],[11,9,'#e8eef4'],[11,10,'#e8b84a'],[11,11,'#4a2f1d']],
+  bow:[[10,5,'#8a5a2a'],[11,6,'#8a5a2a'],[11,7,'#8a5a2a'],[11,8,'#8a5a2a'],[11,9,'#8a5a2a'],[11,10,'#8a5a2a'],[11,11,'#8a5a2a'],[11,12,'#8a5a2a'],[10,13,'#8a5a2a'],[10,6,'#e8e0c8'],[10,7,'#e8e0c8'],[10,8,'#e8e0c8'],[10,9,'#e8e0c8'],[10,10,'#e8e0c8'],[10,12,'#e8e0c8']],
+  lute:[[11,6,'#5a3a1e'],[11,7,'#5a3a1e'],[11,8,'#5a3a1e'],[10,9,'#b0702e'],[11,9,'#b0702e'],[10,10,'#b0702e'],[11,10,'#8a5420'],[9,10,'#b0702e']],
+  hammer:[[10,8,'#8a96a2'],[11,8,'#8a96a2'],[11,9,'#6b4423'],[11,10,'#6b4423'],[11,11,'#6b4423']],
+  saw:[[10,9,'#c8d0d8'],[11,9,'#c8d0d8'],[10,10,'#c8d0d8'],[11,10,'#6b4423'],[11,11,'#6b4423']],
+  needle:[[11,8,'#e8eef4'],[11,9,'#e8eef4'],[10,10,'#e85050'],[11,10,'#e8eef4']],
+  flask:[[11,8,'#c8d0d8'],[10,9,'#5fd17a'],[11,9,'#5fd17a'],[10,10,'#5fd17a'],[11,10,'#3fa35a']],
+};
+function personSprite(head,body,pal,over,key,shield){
+  if(SPR_CACHE[key]) return SPR_CACHE[key];
+  const rows=HEADS[head].concat(BODIES[body]);
+  const P=Object.assign({o:'#1a1220',e:'#1a1220',k:'#5a3a22',b:'#3b2616',L:'#4a3b2e'},pal);
+  const W=12,H=18,g=new Array(W*H).fill(null);
+  rows.forEach((r,j)=>{ for(let i=0;i<W;i++){ const ch=r[i]; if(ch && ch!=='.') g[j*W+i]=P[ch]||'#ff00ff'; } });
+  (over||[]).forEach(([x,y,c])=>{ g[y*W+x]=c; });
+  if(shield){ for(let y=10;y<=13;y++) for(let x=0;x<=2;x++) g[y*W+x]=(x===1&&(y===11||y===12))?'#e8c040':'#2f5fb3'; g[9*W+1]='#1a1220'; g[14*W+1]='#1a1220'; }
+  return SPR_CACHE[key]=gridToURL(g,W,H);
+}
+function heroSprite(cls,hair,skin){
+  const L=LOOKS[cls]; return personSprite(cls,L.body,Object.assign({h:hair,s:skin},L.pal),WOVER[L.w],'h_'+cls+hair+skin,L.shield);
+}
+function villagerSprite(hair,skin,col){
+  return personSprite('villager','tunic',{h:hair,s:skin,A:col,B:shade(col,-.3)},null,'v_'+hair+skin+col);
+}
+function crafterSprite(k){
+  const c=CRAFTERS[k]; return personSprite('villager','apron',{h:'#5a3a22',s:'#e8b48a',A:'#c8b89a',B:c.apron},WOVER[c.tool],'c_'+k);
+}
+// --- ikonlar (12x12 + otomatik dış çizgi) ---
+function iconURL(kind,col,acc){
+  const key='i_'+kind+col+(acc||''); if(SPR_CACHE[key]) return SPR_CACHE[key];
+  const W=14, g=new Array(W*W).fill(null);
+  const P=(x,y,c)=>{ if(x>=0&&y>=0&&x<12&&y<12) g[(y+1)*W+x+1]=c; };
+  const line=(x0,y0,x1,y1,c)=>{ const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1; let e=dx+dy; for(;;){P(x0,y0,c); if(x0===x1&&y0===y1)break; const e2=2*e; if(e2>=dy){e+=dy;x0+=sx;} if(e2<=dx){e+=dx;y0+=sy;}} };
+  const rect=(x,y,w,h,c)=>{ for(let j=y;j<y+h;j++) for(let i=x;i<x+w;i++) P(i,j,c); };
+  const hi=shade(col,.45), dk=shade(col,-.35), wood='#7a4f2a', gold='#e8b84a';
+  switch(kind){
+    case 'sword': line(4,7,10,1,hi); line(4,8,10,2,col); line(5,8,10,3,dk); line(2,6,6,10,gold); line(3,9,1,11,wood); break;
+    case 'dagger': line(6,6,10,2,hi); line(6,7,10,3,col); line(4,6,7,9,gold); line(5,8,2,11,wood); P(2,11,dk); break;
+    case 'bow': [[4,0],[5,1],[6,2],[7,3],[7,4],[8,5],[8,6],[7,7],[7,8],[6,9],[5,10],[4,11]].forEach(([x,y])=>P(x,y,wood)); line(4,1,4,10,'#e8e0c8'); P(8,5,col);P(8,6,col);P(7,4,col);P(7,7,col); break;
+    case 'staff': line(2,11,8,5,wood); line(3,11,8,6,shade(wood,-.3)); rect(8,1,3,3,col); P(8,1,hi); P(9,2,hi); P(7,4,gold); break;
+    case 'plate': rect(3,2,6,8,col); rect(1,2,2,3,col); rect(9,2,2,3,col); P(5,2,null);P(6,2,null); line(4,3,4,8,hi); line(3,9,8,9,dk); P(5,5,dk);P(6,5,dk); break;
+    case 'leather': rect(3,2,6,8,'#8a5a32'); rect(1,2,2,4,'#8a5a32'); rect(9,2,2,4,'#8a5a32'); P(5,2,null);P(6,2,null); line(3,7,8,7,col); line(5,3,5,9,col); line(4,3,4,6,'#a8784a'); break;
+    case 'robe': rect(4,1,4,2,col); rect(3,3,6,3,col); rect(2,6,8,5,col); line(6,3,6,10,gold); line(3,3,3,5,hi); line(2,6,2,10,hi); line(2,10,9,10,dk); break;
+    case 'potion': rect(5,0,2,1,'#8a5a2a'); rect(5,1,2,2,'#cfe6f0'); rect(3,3,6,7,col); rect(4,10,4,1,col); P(3,3,null);P(8,3,null); P(4,4,'#ffffff'); P(4,5,shade(col,.6)); line(4,9,7,9,dk); break;
+    case 'gem': rect(4,2,4,1,hi); rect(3,3,6,1,col); rect(2,4,8,2,col); rect(3,6,6,1,col); rect(4,7,4,1,dk); rect(5,8,2,1,dk); P(4,3,'#fff'); P(3,4,hi); P(5,4,hi); break;
+    case 'ore': rect(2,5,8,5,'#6e655e'); rect(3,3,6,2,'#6e655e'); rect(4,2,3,1,'#6e655e'); P(4,4,col);P(7,6,col);P(5,7,col);P(3,8,col);P(8,4,hi); line(2,9,9,9,'#4a433e'); break;
+    case 'log': rect(1,4,9,5,col); rect(9,3,2,7,shade(col,.35)); P(10,6,dk); P(9,5,dk); line(1,4,8,4,hi); line(1,8,8,8,dk); P(4,6,dk); break;
+    case 'hide': rect(2,2,8,8,col); P(2,2,null);P(9,2,null);P(2,9,null);P(9,9,null); rect(1,4,1,4,col); rect(10,4,1,4,col); P(5,4,dk);P(7,6,dk);P(4,7,dk); line(3,3,8,3,hi); break;
+    case 'cloth': rect(1,3,10,6,col); line(1,3,10,3,hi); line(1,8,10,8,dk); line(4,4,4,7,dk); line(8,4,8,7,dk); rect(10,4,1,5,shade(col,-.15)); break;
+    case 'herb': line(6,11,6,4,'#3a7a2a'); rect(3,3,3,2,col); rect(7,2,3,2,col); rect(2,6,3,2,col); rect(8,6,3,2,col); P(6,1,acc||hi); P(5,2,acc||hi); P(7,2,hi); break;
+    case 'coin': rect(3,1,6,10,'#e8b840'); rect(1,3,10,6,'#e8b840'); rect(2,2,8,8,'#e8b840'); rect(4,3,4,6,'#ffd86a'); line(5,4,5,7,'#b08a20'); P(2,3,'#fff0a0'); P(3,2,'#fff0a0'); break;
+    case 'skull': rect(2,1,8,7,'#e8e0d0'); rect(3,8,6,3,'#e8e0d0'); rect(3,4,2,2,'#1a1220'); rect(7,4,2,2,'#1a1220'); P(5,7,'#1a1220');P(6,7,'#1a1220'); P(4,10,'#1a1220');P(6,10,'#1a1220'); break;
+    case 'flag': line(2,1,2,11,wood); rect(3,1,7,5,col); line(3,5,9,5,dk); P(5,3,'#fff'); break;
+  }
+  // otomatik dış çizgi
+  const out=g.slice();
+  for(let y=0;y<W;y++) for(let x=0;x<W;x++){ if(g[y*W+x]) continue; let n=false; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+dx,Y=y+dy; if(X>=0&&Y>=0&&X<W&&Y<W&&g[Y*W+X]) n=true; } if(n) out[y*W+x]='#140e1c'; }
+  if(acc && kind!=='herb'){ out[11*W+11]=acc; out[11*W+12]=acc; out[12*W+11]=acc; out[12*W+12]=acc; }
+  return SPR_CACHE[key]=gridToURL(out,W,W);
+}
+// --- bölge manzaraları (96x32, tohumlu prosedürel) ---
+function mulberry(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function zoneArt(zi){
+  const key='z_'+zi; if(SPR_CACHE[key]) return SPR_CACHE[key];
+  const A=ZONES[zi].art, W=96,H=32, rr=mulberry(zi*7919+13);
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d');
+  // gökyüzü (bantlı gradyan)
+  const c0=A.sky[0], c1=A.sky[1];
+  const lerp=(a,b,t)=>{ const p=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)); const A1=p(a),B1=p(b); return '#'+A1.map((v,i)=>Math.round(v+(B1[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
+  for(let y=0;y<H;y++){ const t=Math.floor(y/4)/7; x.fillStyle=lerp(c0,c1,clamp(t,0,1)); x.fillRect(0,y,W,1); }
+  if(A.stars) for(let i=0;i<40;i++){ x.fillStyle=rr()<.3?'#ffffff':'#bdb5ff'; x.fillRect(Math.floor(rr()*W),Math.floor(rr()*16),1,1); }
+  if(A.sun){ x.fillStyle=A.sun; x.beginPath(); x.arc(74,8,5,0,7); x.fill(); x.fillStyle=shade(A.sun,.5); x.fillRect(72,6,2,2); }
+  if(A.moon){ x.fillStyle=A.moon; x.beginPath(); x.arc(78,7,4,0,7); x.fill(); x.fillStyle=c0; x.beginPath(); x.arc(80,6,3.5,0,7); x.fill(); }
+  // uzak dağlar
+  let h=14+rr()*4; x.fillStyle=A.far;
+  for(let i=0;i<W;i++){ h+=(rr()-.5)*2.2; h=clamp(h,9,20); x.fillRect(i,Math.floor(h),1,H); }
+  if(A.snow){ x.fillStyle='#ffffff'; for(let i=0;i<60;i++) x.fillRect(Math.floor(rr()*W),Math.floor(rr()*H),1,1); }
+  // yakın tepeler
+  h=24+rr()*2; const ridge=[];
+  for(let i=0;i<W;i++){ h+=(rr()-.5)*1.4; h=clamp(h,21,27); ridge.push(Math.floor(h)); }
+  if(A.water){ x.fillStyle=A.water; x.fillRect(0,27,W,5); x.fillStyle=shade(A.water,.3); for(let i=0;i<14;i++) x.fillRect(Math.floor(rr()*W),28+Math.floor(rr()*4),3,1); }
+  x.fillStyle=A.near; ridge.forEach((y,i)=>{ if(!A.water||i%3!==0||y<26) x.fillRect(i,y,1,A.water?Math.max(0,27-y):H); });
+  if(A.deco==='lava'){ x.fillStyle='#ff6a1a'; for(let i=0;i<W;i+=1) if(Math.sin(i*.35+zi)>0.55) x.fillRect(i,ridge[i]+2,1,H); x.fillStyle='#ffd040'; for(let i=0;i<8;i++) x.fillRect(Math.floor(rr()*W),Math.floor(rr()*20),1,1); }
+  // dekor
+  const dk=shade(A.near,-.35), lt=shade(A.near,.25);
+  const n=8+Math.floor(rr()*5);
+  for(let k=0;k<n;k++){
+    const px=Math.floor(rr()*W), base=ridge[clamp(px,0,W-1)];
+    switch(A.deco){
+      case 'pine': case 'icepine': { const ht=6+Math.floor(rr()*6), col=A.deco==='icepine'?'#5f8aa6':dk; for(let j=0;j<ht;j++){ const w=Math.floor(j/2)+1; x.fillStyle=col; x.fillRect(px-w+1,base-ht+j,w*2-1,1);} if(A.deco==='icepine'){x.fillStyle='#fff'; x.fillRect(px,base-ht,1,1); x.fillRect(px-1,base-ht+3,3,1);} x.fillStyle='#3a2416'; x.fillRect(px,base,1,2); break; }
+      case 'bigtree': { const ht=10+Math.floor(rr()*6); x.fillStyle='#2a1a10'; x.fillRect(px,base-ht+4,2,ht); x.fillStyle=k%2?dk:lt; x.beginPath(); x.arc(px+1,base-ht+3,4+rr()*3,0,7); x.fill(); break; }
+      case 'reed': { x.fillStyle=k%2?lt:dk; const ht=3+Math.floor(rr()*4); x.fillRect(px,base-ht,1,ht); x.fillStyle='#6a4a2a'; x.fillRect(px,base-ht,1,2); break; }
+      case 'rock': { const w=3+Math.floor(rr()*4); x.fillStyle=lt; x.fillRect(px,base-2,w,3); x.fillRect(px+1,base-3,w-2,1); x.fillStyle=dk; x.fillRect(px,base,w,1); break; }
+      case 'pillar': { if(k>5) break; const ht=8+Math.floor(rr()*7); x.fillStyle=lt; x.fillRect(px,base-ht,3,ht); x.fillRect(px-1,base-ht-1,5,1); x.fillStyle=dk; x.fillRect(px+2,base-ht,1,ht); if(ZONES[zi].magic){x.fillStyle='#c38bff'; x.fillRect(px+1,base-ht-3,1,1);} break; }
+      case 'mine': { if(k>0) break; x.fillStyle='#0a0608'; x.fillRect(40,base-8,10,9); x.fillStyle='#7a4f2a'; x.fillRect(39,base-9,12,1); x.fillRect(39,base-9,1,10); x.fillRect(50,base-9,1,10); x.fillStyle='#5a4a40'; for(let i=0;i<20;i++) x.fillRect(30+i*2,base+2,1,1); break; }
+      case 'lava': { x.fillStyle=dk; x.fillRect(px,base-3,2,3); break; }
+      case 'bones': { x.fillStyle='#e8e0d0'; x.fillRect(px,base-1,4,1); x.fillRect(px,base-2,1,1); x.fillRect(px+3,base-2,1,1); if(k<3){ x.fillStyle='#ff6a8a'; x.fillRect(px+6,base-5,2,5); x.fillRect(px+7,base-7,1,2);} break; }
+    }
+  }
+  return SPR_CACHE[key]=cv.toDataURL();
+}
+const img = (src,cls,title)=>`<img class="px ${cls||'ico'}" src="${src}"${title?` title="${title}"`:''} alt="">`;
+const matIcon = k=>iconURL(MAT_ICON[MATS[k].k],MAT_COL[MATS[k].k][MATS[k].t-1]);
+const gemIcon = (g)=>iconURL('gem',GEMS[g].col);
+const coin = (cls)=>img(iconURL('coin','#e8b840'),cls||'ico sm');
+function itemIcon(it){
+  if(it.type==='pot') return iconURL('potion',POTIONS[it.p].col);
+  const col = it.leg? TIER_COL[5] : TIER_COL[it.tier];
+  return iconURL(CATS[it.cat].icon, col, it.gem? GEMS[it.gem.g].col : null);
+}
+
+// =====================================================================
+//  OYUN DURUMU
+// =====================================================================
+let S=null;
+const SAVE_KEY='tuccar_kayit_v1';
+const uid=()=>S.nextId++;
+
+function newGame(){
+  S={v:1,day:1,gold:150,nextId:1,heroSlots:4,mats:{},gems:{},items:[],heroes:[],crafters:{},quests:[],customers:[],tavern:[],tavernNext:8,
+     nameV:2,unlocked:1,bossWins:ZONES.map(()=>0),bardDays:0,log:[],won:false,intro:false,up:{tezgah:0,vitrin:0,hazine:0},
+     stats:{qWin:0,qLoss:0,crafted:0,sold:0,deaths:0,goldEarned:0}};
+  for(const k in MATS) S.mats[k]=0;
+  Object.assign(S.mats,{demir:6,cam:4,hamderi:4,keten:4,sifaot:4});
+  for(const k of CRAFTER_ORDER) S.crafters[k]={lvl:1,xp:0,unlocked:CRAFTERS[k].cost===0,queue:[]};
+  S.heroes.push(makeHero('warrior',1,null),makeHero('mage',1,null),makeHero('rogue',1,null));
+  S.items.push(makePotion('sifa'),makePotion('sifa'));
+  refreshTavern();
+  spawnCustomer();
+  log('Dükkânını açtın. Warrior, Mage ve Rogue kapında bekliyor.','goldt');
+}
+function makeHero(cls,lvl,trait){
+  const n=pick(NAMES)+' '+pick(EPITH);
+  return {id:uid(),name:n,cls,lvl,xp:0,trait,hair:pick(HAIR),skin:pick(SKIN),weapon:null,armor:null,potion:null,inj:null,busy:0,quests:0,wins:0};
+}
+function makePotion(p){ return {id:uid(),type:'pot',p,name:POTIONS[p].n,value:POTIONS[p].v}; }
+function makeItem(cat,tier,q,gem){
+  const c=CATS[cat], qm=QUAL[q].m;
+  let atk=0,def=0; if(c.slot==='weapon') atk=Math.round(WEAP[tier]*qm); else def=Math.round(ARM[tier]*qm);
+  let name=c.names[tier-1];
+  if(gem){ name=GEMS[gem.g].pre[gem.t-1]+' '+name; if(gem.g==='yakut') atk+=GEM_FLAT[gem.t]; if(gem.g==='safir') def+=GEM_FLAT[gem.t]; }
+  const value=Math.round(baseValue(cat,tier)*qm+(gem?GEM_VAL[gem.t]*1.2:0));
+  return {id:uid(),type:'eq',cat,tier,q,gem:gem||null,atk,def,value,name};
+}
+function makeLegend(key,q){
+  const L=LEGENDS[key], qm=QUAL[q].m, gem={g:L.gem[0],t:L.gem[1]};
+  let atk=Math.round(L.atk*qm), def=Math.round(L.def*qm);
+  if(gem.g==='yakut') atk+=GEM_FLAT[gem.t]; if(gem.g==='safir') def+=GEM_FLAT[gem.t];
+  return {id:uid(),type:'eq',cat:L.cat,tier:5,q,gem,leg:key,atk,def,value:Math.round((matValue(L.mats)*2.5+GEM_VAL[gem.t]*1.3+1500)*qm),name:L.n};
+}
+const heroById = id=>S.heroes.find(h=>h.id===id);
+function log(txt,cls){ S.log.unshift({d:S.day,t:txt,c:cls||''}); if(S.log.length>300) S.log.length=300; }
+function gemKey(g,t){ return g+'_'+t; }
+function addGem(g,t,n){ const k=gemKey(g,t); S.gems[k]=(S.gems[k]||0)+(n||1); }
+function hasMats(m,mult){ mult=mult||1; return Object.entries(m).every(([k,n])=>S.mats[k]>=n*mult); }
+function takeMats(m){ for(const [k,n] of Object.entries(m)) S.mats[k]-=n; }
+
+// =====================================================================
+//  KAHRAMAN HESAPLARI
+// =====================================================================
+function heroBase(h){ const c=CLASSES[h.cls]; return {atk:c.atk[0]+c.atk[1]*(h.lvl-1), def:c.def[0]+c.def[1]*(h.lvl-1)}; }
+function heroAtkDef(h){ const b=heroBase(h); let atk=b.atk,def=b.def; for(const it of [h.weapon,h.armor]) if(it){atk+=it.atk;def+=it.def;} return {atk:Math.round(atk),def:Math.round(def)}; }
+function effects(h){
+  const e={succ:0,loot:1,gem:1,death:1,xp:1,speed:0,magic:0,boss:0,inj:1,power:1,hayat:false};
+  switch(h.cls){
+    case 'warrior': e.death*=.5; e.inj*=.5; break;
+    case 'mage': e.magic+=.3; break;
+    case 'rogue': e.loot*=1.4; e.gem*=2; break;
+    case 'ranger': e.speed+=1; break;
+    case 'paladin': e.death*=.5; break;
+  }
+  switch(h.trait){
+    case 'sansli': e.succ+=.06; break; case 'guclu': e.power*=1.12; break; case 'dayanikli': e.heal=true; break;
+    case 'hirsli': e.xp*=1.5; break; case 'acgozlu': e.loot*=1.3; break;
+    case 'temkinli': e.power*=.92; e.death*=.4; break; case 'gozukara': e.power*=1.15; e.death*=1.5; break;
+  }
+  for(const it of [h.weapon,h.armor]){ if(!it) continue;
+    if(it.gem){ const t=it.gem.t; if(it.gem.g==='zumrut'){ e.succ+=.03*t; e.loot*=1+.08*t; } if(it.gem.g==='ruh'){ e.death*=Math.max(.1,1-.15*t); e.xp*=1+.12*t; } }
+    if(it.leg){ const f=LEGENDS[it.leg].eff; if(f.boss) e.boss+=f.boss; if(f.magic) e.magic+=f.magic; if(f.loot) e.loot*=1+f.loot; if(f.gem) e.gem*=2; if(f.speed) e.speed+=f.speed; if(f.death) e.death*=1-f.death; if(f.xp) e.xp*=1+f.xp; if(f.succ) e.succ+=f.succ; }
+  }
+  if(h.potion){ if(h.potion.p==='guc') e.power*=1.2; if(h.potion.p==='hiz') e.speed+=1; if(h.potion.p==='hayat') e.hayat=true; }
+  if(h.inj) e.power*= h.inj.sev===1? .7 : .5;
+  return e;
+}
+function heroPower(h,zi,boss){
+  const e=effects(h), ad=heroAtkDef(h); let p=(ad.atk+ad.def)*e.power;
+  if(zi!=null && ZONES[zi].magic) p*=1+e.magic;
+  if(boss) p*=1+e.boss;
+  return p;
+}
+function succCurve(r){
+  const T=[[0,0],[.3,.03],[.5,.15],[.6,.3],[.8,.55],[1,.8],[1.3,.97],[99,.97]];
+  for(let i=1;i<T.length;i++) if(r<=T[i][0]){ const [a,pa]=T[i-1],[b,pb]=T[i]; return pa+(pb-pa)*(r-a)/(b-a); }
+  return .97;
+}
+function deathOnFail(r){ if(r>=.8) return 0; if(r>=.6) return .12; return Math.min(.7,.3+(.6-r)*1.0); }
+function questCalc(ids,zi,mode,boss){
+  const z=ZONES[zi], hs=ids.map(heroById).filter(Boolean);
+  const diff= boss? z.diff*2.8 : z.diff*(mode==='sefer'?1.15:1);
+  let pw=0,succB=0,speed=0,loot=1,gem=1, hasCleric=false, hasPal=false;
+  const per={};
+  for(const h of hs){ const e=effects(h); pw+=heroPower(h,zi,boss); succB+=e.succ; speed=Math.max(speed,e.speed); loot=Math.max(loot,e.loot); gem=Math.max(gem,e.gem); if(h.cls==='cleric') hasCleric=true; if(h.cls==='paladin') hasPal=true; per[h.id]={e}; }
+  if(hs.length>1){ if(hasCleric) pw*=1.15; if(hasPal) pw*=1.1; }
+  const r = hs.length? pw/diff : 0;
+  const succ = clamp(succCurve(r)+(hs.length?succB/hs.length:0),.02,.99);
+  const base=deathOnFail(r);
+  let maxDeath=0;
+  for(const h of hs){ const e=per[h.id].e; let d=base; if(h.inj) d=Math.max(d,.08)*2; d=clamp(d*e.death,0,.95); per[h.id].dof=d; per[h.id].death=(1-succ)*d*(e.hayat?0:1); maxDeath=Math.max(maxDeath,per[h.id].death); }
+  let days = boss? z.days+1 : (mode==='sefer'? z.days*2+1 : z.days);
+  days=Math.max(1,days-speed);
+  return {pw,diff,r,succ,days,per,loot,gem,maxDeath,party:hs.length>1,hasCleric};
+}
+function riskClass(c){ if(c.maxDeath>0) return c.maxDeath>=.05?'bad':'warn'; return c.succ>=.8?'good':(c.succ>=.5?'warn':'bad'); }
+
+// =====================================================================
+//  EYLEMLER
+// =====================================================================
+function sendQuest(ids,zi,mode,boss){
+  const hs=ids.map(heroById);
+  if(hs.some(h=>!h||h.busy)) return toast('Kahraman müsait değil.');
+  if(boss && (hs.length<2||hs.length>3)) return toast('Boss için 2-3 kahraman gerekir.');
+  const c=questCalc(ids,zi,mode,boss);
+  const q={id:uid(),heroes:ids.slice(),zone:zi,mode:boss?'boss':mode,daysLeft:c.days,total:c.days,calc:{succ:c.succ,r:c.r,per:Object.fromEntries(ids.map(i=>[i,{dof:c.per[i].dof}])),loot:c.loot,gem:c.gem,hasCleric:c.hasCleric}};
+  S.quests.push(q); hs.forEach(h=>{h.busy=q.id;});
+  toast(`${hs.map(h=>h.name).join(', ')} yola çıktı (${c.days} gün).`);
+  const who=hs.map(h=>h.name).join(', ');
+  log(`${who} → ${ZONES[zi].n} (${boss?'BOSS: '+ZONES[zi].boss:(mode==='sefer'?'Sefer':'Baskın')}, ${c.days} gün, başarı ${pct(c.succ)})`);
+  save(); render(); return true;
+}
+function resolveQuest(q,ev){
+  const z=ZONES[q.zone], boss=q.mode==='boss', hs=q.heroes.map(heroById).filter(Boolean), C=q.calc;
+  const success=R()<C.succ;
+  const mm = boss?3:(q.mode==='sefer'?2.5:1);
+  const lines=[]; let dead=[];
+  // ganimet
+  let units=Math.round((3+.8*(q.zone+1))*mm*C.loot*(success?1:.3)*rnd(.8,1.2)); if(success) units=Math.max(1,units);
+  const got={}; for(let i=0;i<units;i++){ const k=wpick(z.drops); got[k]=(got[k]||0)+1; }
+  for(const k in got) S.mats[k]+=got[k];
+  let gold=0; if(success){ gold=Math.round(z.gold*mm*rnd(.8,1.2)); S.gold+=gold; S.stats.goldEarned+=gold; }
+  const gemsGot=[];
+  if(success){
+    const tier=zoneGemTier(q.zone);
+    if(boss){ const t=Math.min(5,tier+(R()<.3?1:0)); const g=pick(z.gems); addGem(g,t); gemsGot.push([g,t]); }
+    const ch=.08*(q.mode==='sefer'?2:1)*C.gem*(boss?1:1);
+    if(R()<ch){ const g=pick(z.gems); addGem(g,tier); gemsGot.push([g,tier]); }
+  }
+  // kahramanlar
+  for(const h of hs){
+    h.busy=0; h.quests++;
+    const e=effects(h); const pc=C.per[h.id]||{dof:0};
+    if(success){
+      h.wins++;
+      if(C.r<1 && R()<.2*e.inj){ applyInjury(h,1,C,e); lines.push(`${h.name} hafif yaralandı.`); }
+    } else {
+      if(R()<pc.dof){
+        if(h.potion && h.potion.p==='hayat'){ h.potion=null; h.inj=null; applyInjury(h,2,C,e); lines.push(`✨ ${h.name} ölüyordu — Hayat İksiri kurtardı! Ağır yaralı döndü.`); }
+        else { dead.push(h); continue; }
+      } else if(R()<.65*e.inj){
+        const sev = C.r<.8 ? (R()<.7?2:1) : (R()<.25?2:1);
+        applyInjury(h,sev,C,e); lines.push(`${h.name} ${sev===2?'ağır':'hafif'} yaralandı (${h.inj.days} gün).`);
+      }
+    }
+    // xp
+    let xp=(q.zone+1)*12*mm*(success?1:1/3)*e.xp; xp=Math.round(xp);
+    h.xp+=xp; while(h.lvl<MAX_HERO_LVL && h.xp>=xpNeed(h.lvl)){ h.xp-=xpNeed(h.lvl); h.lvl++; lines.push(`⬆ ${h.name} ${h.lvl}. seviyeye yükseldi!`); }
+    if(h.lvl>=MAX_HERO_LVL) h.xp=0;
+    // tek kullanımlık iksirler
+    if(h.potion && (h.potion.p==='guc'||h.potion.p==='hiz')) h.potion=null;
+    if(success && h.cls==='bard'){ S.bardDays=3; lines.push('🎵 Ozan şarkılarını anlatıyor: 3 gün satışlar +%20.'); }
+  }
+  for(const h of dead){
+    S.heroes=S.heroes.filter(x=>x!==h); S.stats.deaths++;
+    for(const s of ['weapon','armor']) if(h[s]) S.items.push(h[s]);
+    lines.push(`☠ ${h.name} (${CLASSES[h.cls].n}, Sv.${h.lvl}) ${z.n} bölgesinde hayatını kaybetti. Ekipmanı depoya geri getirildi.`);
+    log(`☠ ${h.name} öldü.`,'bad');
+  }
+  let first=false;
+  if(success){ S.stats.qWin++; if(boss){ S.bossWins[q.zone]++; if(S.bossWins[q.zone]===1){ first=true; if(q.zone+1<ZONES.length){ S.unlocked=Math.max(S.unlocked,q.zone+2); lines.push(`🗺 Yeni bölge açıldı: ${ZONES[q.zone+1].n}!`); } else { S.won=true; } if(q.zone===2) lines.push('🎵 Tavernada artık Bard da görülebilir.'); if(q.zone===5) lines.push('🛡 Tavernada artık Paladin de görülebilir.'); if(q.zone===3) lines.push('🛒 Pazarda artık 2. kademe malzeme satılıyor.'); } } }
+  else S.stats.qLoss++;
+  const names=hs.map(h=>h.name).join(', ');
+  log(`${success?'✔':'✘'} ${names} — ${z.n} ${boss?'(BOSS) ':''}${success?'başarılı':'başarısız'}. ${gold?'+'+fmt(gold)+' altın':''}`, success?'good':'bad');
+  ev.push({kind:'quest',success,boss,zone:q.zone,heroes:hs.map(h=>({cls:h.cls,hair:h.hair,skin:h.skin,name:h.name,dead:dead.includes(h)})),got,gold,gemsGot,lines,first});
+}
+function finishTraining(q,ev){
+  const h=heroById(q.heroes[0]); if(!h) return; h.busy=0;
+  const lines=[]; h.xp+=Math.round(xpNeed(h.lvl)*.6);
+  while(h.lvl<MAX_HERO_LVL && h.xp>=xpNeed(h.lvl)){ h.xp-=xpNeed(h.lvl); h.lvl++; lines.push(`⬆ ${h.name} ${h.lvl}. seviyeye yükseldi!`); }
+  if(h.lvl>=MAX_HERO_LVL) h.xp=0;
+  log(`${h.name} eğitimi tamamladı.`);
+  ev.push({kind:'train',name:h.name,cls:h.cls,hair:h.hair,skin:h.skin,lines});
+}
+const qZoneName = q=> q.mode==='egitim' ? 'Eğitim Alanı' : ZONES[q.zone].n;
+function applyInjury(h,sev,C,e){
+  let d= sev===2?5:2; if(e.heal) d=Math.ceil(d/2); if(C.hasCleric) d=Math.ceil(d/2);
+  if(!h.inj || h.inj.sev<sev || h.inj.days<d) h.inj={sev:Math.max(sev,h.inj?h.inj.sev:0),days:Math.max(d,h.inj?h.inj.days:0)};
+}
+function maxTierFor(k){ const L=S.crafters[k].lvl; let t=1; for(let i=1;i<=4;i++) if(REQ_LVL[i]<=L) t=i; return t; }
+const gemCap = L=>Math.ceil(L/2);
+function enqueueCraft(k,job){
+  const c=S.crafters[k];
+  if(!c.unlocked) return toast('Bu zanaatkâr henüz kiralanmadı.');
+  if(c.queue.length>=qMax()) return toast('Sıra dolu (en fazla '+qMax()+').');
+  const fee=craftFee(job); if(S.gold<fee) return toast('İşçilik ücreti için '+fee+' altın gerekli.');
+  if(job.kind==='eq'){
+    if(REQ_LVL[job.tier]>c.lvl) return toast('Seviye yetersiz.');
+    const m=recipeMats(job.cat,job.tier); if(!hasMats(m)) return toast('Malzeme yetersiz.');
+    if(job.gem){ const gk=gemKey(job.gem.g,job.gem.t); if(!(S.gems[gk]>0)) return toast('Taş yok.'); if(job.gem.t>gemCap(c.lvl)) return toast('Bu kademe taşı işlemek için seviye yetersiz.'); S.gems[gk]--; }
+    takeMats(m); job.days=job.total=CRAFT_DAYS[job.tier]+(job.gem?1:0);
+  } else if(job.kind==='pot'){
+    const P=POTIONS[job.p]; if(P.lvl>c.lvl) return toast('Seviye yetersiz.'); if(!hasMats(P.mats)) return toast('Malzeme yetersiz.');
+    takeMats(P.mats); job.days=job.total=P.days;
+  } else if(job.kind==='leg'){
+    const L=LEGENDS[job.key], need=LEG_LVL(L.gem[1]); if(c.lvl<need) return toast('Seviye '+need+' gerekli.');
+    if(!hasMats(L.mats)) return toast('Malzeme yetersiz.');
+    const gk=gemKey(L.gem[0],L.gem[1]); if(!(S.gems[gk]>0)) return toast(GEMS[L.gem[0]].n+' '+ROMAN[L.gem[1]]+' gerekli.');
+    S.gems[gk]--; takeMats(L.mats); job.days=job.total=4;
+  }
+  S.gold-=fee; c.queue.push(job); save(); render();
+}
+function finishCraft(k,job,ev){
+  const c=S.crafters[k], L=c.lvl;
+  const r=R(); const q= r<.01+L*.02 ? 2 : (r<.01+L*.02+.08+L*.035 ? 1 : 0);
+  let it, xp;
+  if(job.kind==='eq'){ it=makeItem(job.cat,job.tier,q,job.gem); xp=[0,10,25,50,90][job.tier]+(job.gem?10*job.gem.t:0); }
+  else if(job.kind==='pot'){ it=makePotion(job.p); xp=[0,10,20,30,40,50,60][POTIONS[job.p].lvl]||20; }
+  else { it=makeLegend(job.key,q); xp=200; }
+  S.items.push(it); S.stats.crafted++;
+  const lines=[];
+  if(c.lvl<MAX_CRAFT_LVL){ c.xp+=xp; while(c.lvl<MAX_CRAFT_LVL && c.xp>=cxpNeed(c.lvl)){ c.xp-=cxpNeed(c.lvl); c.lvl++; lines.push(`⬆ ${CRAFTERS[k].n} ${c.lvl}. seviyeye yükseldi!`); log(`${CRAFTERS[k].n} ${c.lvl}. seviye oldu.`,'goldt'); } }
+  ev.push({kind:'craft',k,it,lines});
+}
+function endDay(){
+  const ev=[];
+  // görevler
+  for(const q of S.quests.slice()){ q.daysLeft--; if(q.daysLeft<=0){ S.quests=S.quests.filter(x=>x!==q); if(q.mode==='egitim') finishTraining(q,ev); else resolveQuest(q,ev);} }
+  // atölye
+  for(const k of CRAFTER_ORDER){ const c=S.crafters[k]; if(!c.queue.length) continue; const j=c.queue[0]; j.days--; if(j.days<=0){ c.queue.shift(); finishCraft(k,j,ev);} }
+  // yaralar
+  for(const h of S.heroes) if(h.inj){ h.inj.days--; if(h.inj.days<=0){ h.inj=null; ev.push({kind:'heal',name:h.name}); } }
+  // müşteriler
+  for(const c of S.customers) c.days--;
+  const gone=S.customers.filter(c=>c.days<=0); if(gone.length) ev.push({kind:'custgone',n:gone.length});
+  S.customers=S.customers.filter(c=>c.days>0);
+  let nc=0; const vb=S.up&&S.up.vitrin; if(S.customers.length<custMax() && R()<(vb?.8:.65)){ spawnCustomer(); nc++; } if(S.customers.length<custMax() && R()<(vb?.35:.2)){ spawnCustomer(); nc++; }
+  if(nc) ev.push({kind:'cust',n:nc});
+  if(S.bardDays>0) S.bardDays--;
+  S.day++;
+  if(S.day>=S.tavernNext){ refreshTavern(); S.tavernNext=S.day+7; ev.push({kind:'tavern'}); }
+  return ev;
+}
+function spawnCustomer(){
+  const cats=[]; for(const k of CRAFTER_ORDER) if(S.crafters[k].unlocked) for(const c of CRAFTERS[k].cats) cats.push(c);
+  const cat=pick(cats);
+  const cu={id:uid(),name:pick(VILLAGERS),hair:pick(HAIR),skin:pick(SKIN),col:pick(['#7a3a3a','#3a5a7a','#5a7a3a','#7a6a3a','#5a3a7a','#3a7a6a']),days:4};
+  if(cat==='potion'){ const ps=Object.keys(POTIONS).filter(p=>POTIONS[p].lvl<=S.crafters.simyaci.lvl+1); cu.cat='potion'; cu.p=pick(ps); cu.offer=Math.round(POTIONS[cu.p].v*rnd(1.4,1.9)); }
+  else { cu.cat=cat; const mt=Math.min(4,Math.max(1,maxTierFor(CATS[cat].crafter)+(R()<.3?1:0))); cu.tier=rint(1,mt); cu.offer=Math.round(baseValue(cat,cu.tier)*rnd(1.4,1.9)); }
+  S.customers.push(cu);
+}
+function custMatches(cu){ return S.items.filter(it=> cu.cat==='potion' ? (it.type==='pot'&&it.p===cu.p) : (it.type==='eq'&&it.cat===cu.cat&&it.tier>=cu.tier)); }
+function custDesc(cu){ return cu.cat==='potion'? POTIONS[cu.p].n : `${CATS[cu.cat].n} (en az ${TIER_NAME[cu.tier]})`; }
+function refreshTavern(){
+  S.tavern=[]; for(let i=0;i<3;i++) S.tavern.push(genCandidate());
+}
+function genCandidate(){
+  const pool=['warrior','warrior','mage','mage','rogue','rogue','ranger','ranger','cleric','cleric'];
+  if(S.bossWins[2]>0) pool.push('bard','bard'); if(S.bossWins[5]>0) pool.push('paladin');
+  const cls=pick(pool);
+  const base=Math.max(1,Math.round(1+(S.unlocked-1)*1.6));
+  const lvl=Math.max(1,base+rint(-1,1));
+  const trait = R()<.8 ? pick(Object.keys(TRAITS)) : null;
+  const h=makeHero(cls,lvl,trait);
+  let cost=(50+lvl*30+lvl*lvl*12)*(cls==='paladin'?1.6:1)*(trait==='acgozlu'?1.5:1)*(trait==='guclu'||trait==='hirsli'||trait==='sansli'?1.2:1);
+  h.cost=Math.round(cost/5)*5;
+  return h;
+}
+
+// =====================================================================
+//  KAYIT
+// =====================================================================
+function save(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(S)); }catch(e){} }
+function load(){ try{ const s=localStorage.getItem(SAVE_KEY); if(s){ const o=JSON.parse(s); if(o&&o.v===1&&o.heroes){ S=o; fixRefs(); return true; } } }catch(e){} return false; }
+function fixRefs(){ // eski kayıtlar için eksik alanları tamamla
+  for(const k in MATS) if(S.mats[k]==null) S.mats[k]=0;
+  if(!S.up) S.up={tezgah:0,vitrin:0,hazine:0};
+  if(S.nameV!==2){ for(const h of S.heroes.concat(S.tavern||[])) h.name=pick(NAMES)+' '+pick(EPITH); S.nameV=2; }
+  for(const k of CRAFTER_ORDER) if(!S.crafters[k]) S.crafters[k]={lvl:1,xp:0,unlocked:false,queue:[]};
+}
+function exportSave(){
+  const blob=new Blob([JSON.stringify(S)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='zindanvebuyuler-kayit-gun'+S.day+'.json';
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500);
+  toast('Kayıt dosyası indirildi.');
+}
+$('fileIn').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return; const fr=new FileReader();
+  fr.onload=()=>{ try{ const o=JSON.parse(fr.result); if(!o||o.v!==1||!o.heroes) throw 0; S=o; fixRefs(); save(); closeModal(); render(); toast('Kayıt yüklendi: Gün '+S.day); }catch(err){ toast('Bu dosya geçerli bir kayıt değil.'); } };
+  fr.readAsText(f); e.target.value='';
+});
+
+// =====================================================================
+//  ARAYÜZ
+// =====================================================================
+let TAB='shop';
+const UI={gemSel:{},sendMode:'baskin',bossSel:[]};
+const TABS=[['shop','Dükkân'],['heroes','Kahramanlar'],['zones','Zindanlar'],['craft','Atölye'],['store','Depo & Pazar'],['tavern','Taverna'],['log','Günlük']];
+
+function toast(t){ const T=$('toast'); while(T.children.length>=3) T.firstChild.remove(); const d=document.createElement('div'); d.textContent=t; $('toast').appendChild(d); setTimeout(()=>d.remove(),3300); }
+function openModal(html){ $('mbox').innerHTML=html; $('modal').classList.add('on'); }
+function closeModal(){ $('modal').classList.remove('on'); $('mbox').innerHTML=''; }
+$('modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
+
+function render(){
+  renderHeader(); renderNav();
+  const v=$('view');
+  const f={shop:vShop,heroes:vHeroes,zones:vZones,craft:vCraft,store:vStore,tavern:vTavern,log:vLog}[TAB];
+  const sc=window.scrollY; v.innerHTML=f(); window.scrollTo(0,sc);
+}
+function renderHeader(){
+  const busy=S.quests.length, crafting=CRAFTER_ORDER.filter(k=>S.crafters[k].queue.length).length;
+  $('hdr').innerHTML=`
+   <a href="../" class="homelink" title="beratworld ana sayfa">← beratworld</a><div class="logo">ZİNDAN VE BÜYÜLER<small>DÜKKÂN · ZANAAT · MACERA</small></div>
+   <div class="stat" title="Gün">📅 Gün ${S.day}</div>
+   <div class="stat" title="Altın">${coin('ico')} <span class="goldt">${fmt(S.gold)}</span></div>
+   ${S.bardDays>0?`<div class="stat small" title="Ozan bonusu">🎵 +%20 (${S.bardDays}g)</div>`:''}
+   <div class="spacer"></div>
+   <div class="small mut" style="text-align:right">${busy} görev yolda<br>${crafting} atölye çalışıyor</div>
+   <div class="hdrbtns">
+     <button class="green" onclick="A.day()" title="Kısayol: Boşluk">▶ Günü Bitir</button>
+     <button class="gold" onclick="A.ff()" title="Bir görev ya da üretim bitene kadar ilerle (Kısayol: F)">⏩ Biri Bitene Kadar</button>
+     <button onclick="A.menu()" title="Kaydet / Yükle">☰</button>
+   </div>`;
+}
+function renderNav(){
+  const n={shop:S.customers.length, heroes:S.heroes.filter(h=>!h.busy&&!h.inj).length, craft:CRAFTER_ORDER.filter(k=>S.crafters[k].unlocked&&!S.crafters[k].queue.length).length};
+  $('nav').innerHTML=TABS.map(([k,t])=>`<button class="${TAB===k?'on':''}" onclick="A.tab('${k}')">${t}${n[k]?`<span class="badge">${n[k]}</span>`:''}</button>`).join('');
+}
+function bar(v,max,cls){ return `<div class="bar ${cls||''}"><i style="width:${clamp(max?v/max*100:0,0,100)}%"></i></div>`; }
+function heroStatus(h){
+  if(h.busy){ const q=S.quests.find(q=>q.id===h.busy); if(q) return `<span class="warn">${q.mode==='egitim'?'🏋':'⚔'} ${qZoneName(q)} — ${q.daysLeft} gün kaldı</span>`; }
+  if(h.inj) return `<span class="bad">✚ ${h.inj.sev===2?'Ağır':'Hafif'} yaralı (${h.inj.days} gün)</span>`;
+  return `<span class="good">● Dükkânda, hazır</span>`;
+}
+function itemLine(it,extra){
+  if(!it) return '';
+  const cls = it.leg?'leg':(it.q?'q'+it.q:'');
+  const st = it.type==='eq' ? `<span class="small mut">${it.atk?'⚔'+it.atk:''} ${it.def?'🛡'+it.def:''}</span>` : `<span class="small mut">${POTIONS[it.p].d}</span>`;
+  return `<span class="itemname ${cls}">${it.q&&!it.leg?QUAL[it.q].n+' ':''}${it.name}</span> ${st}${extra||''}`;
+}
+function itemImg(it,cls){ const glow= it.leg?'legend':(it.gem?'gemglow-'+it.gem.g:''); return `<img class="px ${cls||'ico'} ${glow}" src="${itemIcon(it)}" alt="">`; }
+function itemTip(it){
+  if(it.type==='pot') return POTIONS[it.p].d;
+  let s=`${CATS[it.cat].n} · ${it.leg?'Efsanevi':TIER_NAME[it.tier]}${it.q?' · '+QUAL[it.q].n:''}`;
+  if(it.gem) s+=` · ${GEMS[it.gem.g].n} ${ROMAN[it.gem.t]}: ${GEMS[it.gem.g].d(it.gem.t)}`;
+  if(it.leg) s+=` · ${LEGENDS[it.leg].d}`;
+  return s;
+}
+
+// ---------- DÜKKÂN ----------
+function vShop(){
+  const heroes=S.heroes.map(h=>`<div class="row" style="padding:4px 0;border-bottom:1px solid #3a2f4d">${img(heroSprite(h.cls,h.hair,h.skin),'hero-sprite sm')}<div class="col" style="flex:1"><div><b>${h.name}</b> <span class="mut small">${CLASSES[h.cls].n} · Sv.${h.lvl}</span></div><div class="small">${heroStatus(h)}</div></div></div>`).join('')||'<div class="empty">Hiç kahramanın yok. Tavernaya uğra!</div>';
+  const quests=S.quests.map(q=>`<div class="qm">${q.mode==='egitim'?'<span style="width:60px;text-align:center">🏋</span>':`<img class="px" src="${zoneArt(q.zone)}" style="width:60px;height:20px;border:1px solid #000">`}<div style="flex:1"><div class="small"><b>${q.heroes.map(i=>heroById(i)?.name).join(', ')}</b> → ${qZoneName(q)} ${q.mode==='boss'?'<span class="bad">(BOSS)</span>':''}</div>${bar(q.total-q.daysLeft,q.total,'q')}</div><span class="small mut">${q.daysLeft}g</span></div>`).join('')||'<div class="empty">Yolda görev yok.</div>';
+  const crafters=CRAFTER_ORDER.filter(k=>S.crafters[k].unlocked).map(k=>{ const c=S.crafters[k], j=c.queue[0];
+    return `<div class="row" style="padding:4px 0;border-bottom:1px solid #3a2f4d">${img(crafterSprite(k),'hero-sprite sm')}<div class="col" style="flex:1"><div><b>${CRAFTERS[k].n}</b> <span class="mut small">Sv.${c.lvl}</span></div>${j?`<div class="small">${jobName(j)} <span class="mut">(+${c.queue.length-1} sırada)</span></div>${bar(j.total-j.days,j.total,'q')}`:'<div class="small warn">Boşta — iş ver!</div>'}</div></div>`; }).join('');
+  return `<div class="grid g3">
+   <div class="panel"><h2>Kahramanlar</h2>${heroes}<div style="margin-top:8px"><button onclick="A.tab('zones')">Görev Ver →</button></div></div>
+   <div class="panel"><h2>Yoldakiler</h2><div class="quests-mini">${quests}</div><h2 style="margin-top:14px">Atölye</h2>${crafters}<div style="margin-top:8px"><button onclick="A.tab('craft')">Atölyeye Git →</button></div></div>
+   <div class="panel"><h2>Müşteriler</h2>${vCustomers()}</div>
+  </div>
+  <div class="panel"><h2>Dükkân Geliştirmeleri</h2><div class="cards">${Object.entries(UPGRADES).map(([k,U])=>`<div class="card row"><div style="flex:1"><b>${U.n}</b><div class="small mut">${U.d}</div></div>${S.up[k]?'<span class="good">✔ Alındı</span>':`<button class="gold small" ${S.gold>=U.cost?'':'disabled'} onclick="A.upgrade('${k}')">${fmt(U.cost)} altın</button>`}</div>`).join('')}</div></div>
+  <div class="panel"><h2>Son Olaylar</h2><div class="log" style="max-height:200px">${S.log.slice(0,12).map(l=>`<div class="${l.c}"><span class="d">G${l.d}</span>${l.t}</div>`).join('')}</div></div>
+  <div class="small mut">Kısayollar: <span class="kbd">Boşluk</span> günü bitir · <span class="kbd">F</span> biri bitene kadar ilerle · <span class="kbd">1-7</span> sekmeler</div>`;
+}
+function jobName(j){ if(j.kind==='eq') return (j.gem?GEMS[j.gem.g].pre[j.gem.t-1]+' ':'')+CATS[j.cat].names[j.tier-1]; if(j.kind==='pot') return POTIONS[j.p].n; return LEGENDS[j.key].n+' ★'; }
+function vCustomers(){
+  if(!S.customers.length) return '<div class="empty">Şu an bekleyen müşteri yok. Günler geçtikçe gelirler.</div>';
+  return S.customers.map(cu=>{ const m=custMatches(cu);
+    return `<div class="cust">${img(villagerSprite(cu.hair,cu.skin,cu.col),'hero-sprite sm')}<div class="col" style="flex:1"><b class="small">${cu.name}</b><div class="small">İstiyor: <b>${custDesc(cu)}</b></div><div class="small">Teklif: ${coin()} <b class="goldt">${fmt(cu.offer)}</b> · <span class="${cu.days<=1?'bad':'mut'}">${cu.days} gün bekler</span></div></div>
+    <button class="gold small" ${m.length?'':'disabled'} onclick="A.serve(${cu.id})">${m.length?'Sat':'Elinde yok'}</button></div>`; }).join('');
+}
+
+// ---------- KAHRAMANLAR ----------
+function vHeroes(){
+  const cards=S.heroes.map(h=>{
+    const ad=heroAtkDef(h), e=effects(h), need=xpNeed(h.lvl), lock=!!h.busy;
+    const slot=(s,label)=>{ const it=h[s]; return `<div class="slot ${lock?'locked':''}" ${lock?'':`onclick="A.equipMenu(${h.id},'${s}')"`} title="${it?itemTip(it):''}">${it?itemImg(it,'ico sm'):'<span class="mut tiny" style="width:22px;text-align:center">—</span>'}<div class="small" style="flex:1">${it?itemLine(it):`<span class="mut">${label} boş</span>`}</div></div>`; };
+    const hasSifa=S.items.some(i=>i.type==='pot'&&i.p==='sifa');
+    return `<div class="card"><div class="row" style="align-items:flex-start">${img(heroSprite(h.cls,h.hair,h.skin),'hero-sprite')}
+      <div class="col" style="flex:1"><div><b style="font-size:15px">${h.name}</b></div><div class="small"><b class="goldt">${CLASSES[h.cls].n}</b> · Seviye ${h.lvl} ${h.trait?`<span class="tag trait" title="${TRAITS[h.trait].d}">${TRAITS[h.trait].n}</span>`:''}</div>
+      ${h.lvl<MAX_HERO_LVL?`${bar(h.xp,need,'xp')}<div class="tiny mut">TP ${h.xp}/${need}</div>`:'<div class="tiny goldt">MAKS SEVİYE</div>'}
+      <div class="small">⚔ ${ad.atk} &nbsp; 🛡 ${ad.def} &nbsp; <b>Güç ${Math.round((ad.atk+ad.def)*e.power)}</b></div>
+      <div class="small">${heroStatus(h)}</div></div></div>
+      <div class="tiny mut" style="margin:4px 0">${CLASSES[h.cls].d}${h.trait?' · '+TRAITS[h.trait].d:''}</div>
+      <div class="col">${slot('weapon','Silah')}${slot('armor','Zırh')}${slot('potion','İksir')}</div>
+      <div class="row small mut" style="margin-top:6px;justify-content:space-between"><span>Görev: ${h.quests} · Başarı: ${h.wins}</span>
+        <span>${!h.busy&&!h.inj&&h.lvl<MAX_HERO_LVL?`<button class="small" title="3 gün eğitim: bir sonraki seviye için gereken TP'nin %60'ı" ${S.gold>=trainCost(h)?'':'disabled'} onclick="A.train(${h.id})">🏋 Eğit · ${fmt(trainCost(h))}</button>`:''} ${h.inj&&!h.busy&&hasSifa?`<button class="small green" onclick="A.heal(${h.id})">Şifa İksiri Kullan</button>`:''} ${!h.busy?`<button class="small red" onclick="A.fire(${h.id})">Kov</button>`:''}</span></div></div>`;
+  }).join('');
+  return `<div class="panel"><h2>Kahramanlar (${S.heroes.length}/${S.heroSlots})</h2><div class="small mut" style="margin-bottom:8px">Bir yuvaya tıklayarak depodan ekipman tak. Görevdeki kahramanların ekipmanı değiştirilemez.</div><div class="cards">${cards||'<div class="empty">Kahraman yok.</div>'}</div></div>`;
+}
+
+// ---------- ZİNDANLAR ----------
+function vZones(){
+  const idle=S.heroes.filter(h=>!h.busy);
+  const cards=ZONES.map((z,i)=>{
+    const open=i<S.unlocked, gt=zoneGemTier(i);
+    const drops=z.drops.map(([k])=>img(matIcon(k),'ico sm',MATS[k].n)).join('');
+    const gems=z.gems.map(g=>img(gemIcon(g),'ico sm',GEMS[g].n+' '+ROMAN[gt])).join('');
+    const bw=S.bossWins[i];
+    return `<div class="card zone ${open?'':'locked'}">
+      <img class="px art" src="${zoneArt(i)}" alt="">
+      <div class="row" style="justify-content:space-between"><b style="font-size:15px">${i+1}. ${z.n}</b>${z.magic?'<span class="tag magic">✦ Büyülü</span>':''}</div>
+      ${open?`<div class="small">Zorluk: <b>${z.diff}</b> · Süre: ${z.days} gün · Altın: ~${z.gold}</div>
+      <div class="row small">Ganimet: ${drops} <span class="mut">Taş (${ROMAN[gt]}):</span> ${gems}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="green" ${S.heroes.length?'':'disabled'} onclick="A.sendMenu(${i})">Kahraman Gönder</button>
+      <button class="red" ${idle.length>=2?'':'disabled'} onclick="A.bossMenu(${i})">☠ Boss: ${z.boss} ${bw?`<span class="tiny">(✔${bw})</span>`:''}</button></div>
+      <div class="tiny mut">Boss zorluğu ${Math.round(z.diff*2.8)} · 2-3 kişilik grup · ${i+1<ZONES.length?(bw?'Sonraki bölge açık.':'Yenince sonraki bölge açılır.'):'Son boss!'}</div>`
+      :`<div class="small mut">🔒 Önceki bölgenin boss'u (${ZONES[i-1].boss}) yenilince açılır.</div>`}
+    </div>`; }).join('');
+  return `<div class="panel"><h2>Zindanlar</h2><div class="small mut" style="margin-bottom:8px">Güç oranı = takım gücü / zorluk. Oran 0,8'in üstündeyse <b>ölüm riski sıfırdır</b>; sadece sınırı zorladığında (veya yaralı gönderdiğinde) ölüm ihtimali doğar. <b>Sefer</b> modu: süre 2 kat+1, ganimet 2,5 kat, zorluk +%15, taş şansı 2 kat.</div><div class="cards">${cards}</div></div>`;
+}
+function busyLabel(h){ const q=S.quests.find(q=>q.id===h.busy); if(!q) return 'Meşgul'; return (q.mode==='egitim'?'🏋 Eğitimde':(q.mode==='boss'?'☠ Boss savaşında':'⚔ Görevde'))+` · ${q.daysLeft} gün`; }
+function busyWhere(h){ const q=S.quests.find(q=>q.id===h.busy); return q? qZoneName(q) : ''; }
+function sendMenu(zi){
+  const z=ZONES[zi], m=UI.sendMode;
+  const order=S.heroes.slice().sort((a,b)=>(!!a.busy)-(!!b.busy));
+  const rows=order.map(h=>{
+    if(h.busy) return `<div class="pickrow" style="opacity:.55">${img(heroSprite(h.cls,h.hair,h.skin),'hero-sprite sm')}
+      <div><b>${h.name}</b><div class="small mut">${CLASSES[h.cls].n} Sv.${h.lvl} · ${busyWhere(h)}</div></div>
+      <div class="small mut">—</div><div class="small mut">—</div><div class="small mut hidem">—</div>
+      <div><button disabled>${busyLabel(h)}</button></div></div>`;
+    const c=questCalc([h.id],zi,m,false); const rc=riskClass(c);
+    return `<div class="pickrow">${img(heroSprite(h.cls,h.hair,h.skin),'hero-sprite sm')}
+      <div><b>${h.name}</b><div class="small mut">${CLASSES[h.cls].n} Sv.${h.lvl} · Güç ${Math.round(heroPower(h,zi,false))}${h.inj?' · <span class="bad">YARALI</span>':''}${h.potion?' · 🧪'+POTIONS[h.potion.p].n:''}</div></div>
+      <div class="small">Oran<br><b class="chance">${c.r.toFixed(2)}</b></div>
+      <div class="small">Başarı<br><b class="chance ${rc}">${pct(c.succ)}</b></div>
+      <div class="small hidem">Ölüm<br><b class="chance ${c.maxDeath>0?'bad':'good'}">${c.maxDeath>0?pct(c.maxDeath):'Yok'}</b></div>
+      <div><div class="tiny mut">${c.days} gün</div><button class="${c.maxDeath>0?'red':'green'}" onclick="A.send([${h.id}],${zi},'${m}',false)">Gönder</button></div></div>`; }).join('');
+  openModal(`<h2>${z.n}</h2><img class="px" src="${zoneArt(zi)}" style="width:100%;border:2px solid #000">
+   <div class="row" style="margin:8px 0;justify-content:space-between"><div class="seg"><button class="${m==='baskin'?'on':''}" onclick="A.mode('baskin',${zi})">Baskın (${z.days} gün)</button><button class="${m==='sefer'?'on':''}" onclick="A.mode('sefer',${zi})">Sefer (${z.days*2+1} gün, 2,5× ganimet)</button></div>
+   <span class="small mut">Zorluk: <b>${Math.round(z.diff*(m==='sefer'?1.15:1))}</b></span></div>
+   ${rows||'<div class="empty">Hiç kahramanın yok.</div>'}
+   <div style="margin-top:10px;text-align:right"><button onclick="closeModal()">Kapat</button></div>`);
+}
+function bossMenu(zi){
+  const z=ZONES[zi]; UI.bossSel=UI.bossSel.filter(id=>{const h=heroById(id); return h&&!h.busy;});
+  const sel=UI.bossSel, c= sel.length? questCalc(sel,zi,'boss',true):null;
+  const rows=S.heroes.slice().sort((a,b)=>(!!a.busy)-(!!b.busy)).map(h=>h.busy?`<div class="pickrow" style="grid-template-columns:40px 1fr 120px auto;opacity:.55">${img(heroSprite(h.cls,h.hair,h.skin),'hero-sprite sm')}
+     <div><b>${h.name}</b><div class="small mut">${CLASSES[h.cls].n} Sv.${h.lvl} · ${busyWhere(h)}</div></div><div class="small mut">—</div><button disabled>${busyLabel(h)}</button></div>`
+    :`<div class="pickrow ${sel.includes(h.id)?'sel':''}" style="grid-template-columns:40px 1fr 120px auto">${img(heroSprite(h.cls,h.hair,h.skin),'hero-sprite sm')}
+     <div><b>${h.name}</b><div class="small mut">${CLASSES[h.cls].n} Sv.${h.lvl}${h.inj?' · <span class="bad">YARALI</span>':''}${h.potion?' · 🧪'+POTIONS[h.potion.p].n:''}</div></div>
+     <div class="small">Güç <b>${Math.round(heroPower(h,zi,true))}</b></div>
+     <button onclick="A.bossToggle(${h.id},${zi})">${sel.includes(h.id)?'✔ Seçili':'Seç'}</button></div>`).join('');
+  let sum='<div class="empty">2 veya 3 kahraman seç.</div>';
+  if(c){ const rc=riskClass(c); sum=`<div class="row" style="gap:18px;flex-wrap:wrap;margin:8px 0">
+     <div>Takım gücü<br><b class="chance">${Math.round(c.pw)}</b> / ${Math.round(c.diff)}</div><div>Oran<br><b class="chance">${c.r.toFixed(2)}</b></div>
+     <div>Başarı<br><b class="chance ${rc}">${pct(c.succ)}</b></div><div>En yüksek ölüm riski<br><b class="chance ${c.maxDeath>0?'bad':'good'}">${c.maxDeath>0?pct(c.maxDeath):'Yok'}</b></div><div>Süre<br><b>${c.days} gün</b></div></div>
+     <div class="tiny mut">${c.hasCleric?'✔ Cleric takıma +%15 güç veriyor.':'İpucu: Grupta Cleric olursa takım +%15 güç alır ve yaralar yarı sürer.'}</div>`; }
+  openModal(`<h2>☠ ${z.boss}</h2><div class="small mut">${z.n} · Boss zorluğu ${Math.round(z.diff*2.8)} · Garantili eşsiz taş (${ROMAN[zoneGemTier(zi)]}, %30 ihtimalle bir üst kademe)</div>
+    ${rows}${sum}<div class="row" style="justify-content:flex-end;margin-top:8px"><button onclick="closeModal()">Kapat</button><button class="red" ${sel.length>=2&&sel.length<=3?'':'disabled'} onclick="A.send(UI.bossSel.slice(),${zi},'boss',true)">Saldır!</button></div>`);
+}
+
+// ---------- ATÖLYE ----------
+function needHTML(m){ return '<div class="need">'+Object.entries(m).map(([k,n])=>`<span class="${S.mats[k]>=n?'':'bad'}">${img(matIcon(k),'',MATS[k].n)} ${S.mats[k]}/${n}</span>`).join('')+'</div>'; }
+function gemSelect(k,key){
+  const c=S.crafters[k], cap=gemCap(c.lvl);
+  const opts=Object.entries(S.gems).filter(([gk,n])=>n>0).map(([gk,n])=>{ const [g,t]=gk.split('_'); return {gk,g,t:+t,n}; }).filter(o=>o.t<=cap).sort((a,b)=>b.t-a.t);
+  if(!opts.length) return '';
+  const cur=UI.gemSel[key]||'';
+  return `<select onchange="UI.gemSel['${key}']=this.value;render()"><option value="">Taşsız</option>${opts.map(o=>`<option value="${o.gk}" ${cur===o.gk?'selected':''}>${GEMS[o.g].n} ${ROMAN[o.t]} (${o.n}) — ${GEMS[o.g].d(o.t)}</option>`).join('')}</select>`;
+}
+function craftList(k){
+  // Seviyesi yeten tüm tarifleri döndürür: {html, can}
+  const C=CRAFTERS[k], c=S.crafters[k], full=c.queue.length>=qMax(), out=[];
+  if(k==='simyaci'){
+    for(const [p,P] of Object.entries(POTIONS)){ if(P.lvl>c.lvl) continue; const can=hasMats(P.mats), fee=craftFee({kind:'pot',p});
+      out.push({can,html:`<div class="recipe">${img(iconURL('potion',P.col))}<div><b>${P.n}</b> <span class="tiny mut">· ${P.days} gün · değer ${P.v}</span><div class="tiny mut">${P.d}</div>${needHTML(P.mats)}</div>
+        <button class="green small" ${can&&!full&&S.gold>=fee?'':'disabled'} onclick="A.craft('${k}',{kind:'pot',p:'${p}'})">Üret · ${fee}</button></div>`}); }
+    return out;
+  }
+  for(const cat of C.cats) for(let t=4;t>=1;t--){
+    if(REQ_LVL[t]>c.lvl) continue;
+    const m=recipeMats(cat,t), can=hasMats(m), key=cat+t, sel=UI.gemSel[key];
+    const fee=craftFee({kind:'eq',cat,tier:t,gem:sel?{t:+sel.split('_')[1]}:null});
+    const gs=can?gemSelect(k,key):''; const val=CATS[cat].slot==='weapon'?'⚔'+WEAP[t]:'🛡'+ARM[t];
+    out.push({can,html:`<div class="recipe">${img(iconURL(CATS[cat].icon,TIER_COL[t]))}<div><b>${CATS[cat].names[t-1]}</b> <span class="tiny mut">· ${TIER_NAME[t]} · ${val} · ${CRAFT_DAYS[t]} gün · değer ~${baseValue(cat,t)}</span>${needHTML(m)}${gs?`<div style="margin-top:3px">💎 ${gs}</div>`:''}</div>
+      <button class="green small" ${can&&!full&&S.gold>=fee?'':'disabled'} onclick="A.craftEq('${k}','${cat}',${t})">Üret${sel?' +💎':''} · ${fee}</button></div>`});
+  }
+  for(const [key,L] of Object.entries(LEGENDS)){
+    if(CATS[L.cat].crafter!==k || c.lvl<LEG_LVL(L.gem[1])) continue;
+    const gk=gemKey(L.gem[0],L.gem[1]), hg=(S.gems[gk]||0)>0, can=hg&&hasMats(L.mats);
+    out.unshift({can,html:`<div class="recipe" style="border-color:#6a5010">${img(iconURL(CATS[L.cat].icon,TIER_COL[5],GEMS[L.gem[0]].col),'ico legend')}<div><b class="goldt">★ ${L.n}</b> <span class="tiny mut">· Efsanevi ${L.atk?'⚔'+L.atk:'🛡'+L.def} · 4 gün</span><div class="tiny">${L.d}</div>${needHTML(L.mats)}<div class="need"><span class="${hg?'':'bad'}">${img(gemIcon(L.gem[0]))} ${GEMS[L.gem[0]].n} ${ROMAN[L.gem[1]]} (${S.gems[gk]||0}/1)</span></div></div>
+      <button class="gold small" ${can&&!full&&S.gold>=600?'':'disabled'} onclick="A.craft('${k}',{kind:'leg',key:'${key}'})">Döv · 600</button></div>`});
+  }
+  return out;
+}
+function vCraft(){
+  const blocks=CRAFTER_ORDER.map(k=>{
+    const C=CRAFTERS[k], c=S.crafters[k];
+    if(!c.unlocked) return `<div class="panel row" style="padding:6px 10px">${img(crafterSprite(k),'hero-sprite sm')}<b style="flex:1">${C.n} 🔒</b><button class="gold small" ${S.gold>=C.cost?'':'disabled'} onclick="A.unlockCrafter('${k}')">Kirala: ${fmt(C.cost)} altın</button></div>`;
+    const list=craftList(k), ready=list.filter(r=>r.can), missing=list.filter(r=>!r.can);
+    const full=c.queue.length>=qMax();
+    const queue=c.queue.map((j,i)=>`<div class="row small" style="gap:6px">${i===0?'⚒':'⏳'} ${jobName(j)} ${i===0?`<div style="flex:1;max-width:140px">${bar(j.total-j.days,j.total,'q')}</div> ${j.days}g`:`<span class="mut">(${j.total}g)</span>`}</div>`).join('');
+    const head=`<div class="row" style="align-items:flex-start">${img(crafterSprite(k),'hero-sprite sm')}<div style="flex:1">
+      <div class="row" style="justify-content:space-between"><b class="goldt">${C.n}</b><span class="tiny mut">Sv.${c.lvl} · Sıra ${c.queue.length}/${qMax()}${full?' <span class="warn">(dolu)</span>':''}</span></div>
+      ${c.lvl<MAX_CRAFT_LVL?bar(c.xp,cxpNeed(c.lvl),'xp'):''}${queue}</div></div>`;
+    let body;
+    if(ready.length) body=`<div class="tiny good" style="margin:6px 0 4px">✔ Üretebileceklerin (${ready.length})</div>`+ready.map(r=>r.html).join('');
+    else if(missing.length) body=`<div class="tiny warn" style="margin:6px 0 4px">Malzeme eksik — şunlar için malzeme topla:</div>`+missing.map(r=>r.html).join('');
+    else body='';
+    return `<div class="panel" style="margin:0">${head}${body}</div>`;
+  });
+  const ready=CRAFTER_ORDER.filter(k=>S.crafters[k].unlocked && craftList(k).some(r=>r.can));
+  const rest=CRAFTER_ORDER.filter(k=>!ready.includes(k));
+  const html=ready.concat(rest).map(k=>blocks[CRAFTER_ORDER.indexOf(k)]).join('');
+  return `<div class="small mut" style="margin-bottom:8px">Butondaki sayı işçilik ücretidir. Taşlı üretim +1 gün sürer. Zanaatkâr seviye atladıkça yeni tarifler kendiliğinden burada belirir.</div><div class="craftgrid">${html}</div>`;
+}
+
+// ---------- DEPO & PAZAR ----------
+function vStore(){
+  const mult=S.bardDays>0?1.2:1;
+  const items=S.items.slice().sort((a,b)=>b.value-a.value).map(it=>`<tr><td style="width:40px" title="${itemTip(it)}">${itemImg(it)}</td><td title="${itemTip(it)}">${itemLine(it)}<div class="tiny mut">${itemTip(it)}</div></td><td class="goldt" style="white-space:nowrap">${coin()} ${fmt(it.value*mult)}</td><td><button class="small gold" onclick="A.sell(${it.id})">Sat</button></td></tr>`).join('');
+  const gems=Object.entries(S.gems).filter(([,n])=>n>0).sort().map(([gk,n])=>{ const [g,t]=gk.split('_'); const tt=+t;
+    return `<div class="mat" style="flex-wrap:wrap">${img(gemIcon(g))}<div style="flex:1"><div class="small"><b>${GEMS[g].n} ${ROMAN[tt]}</b> ×${n}</div><div class="tiny mut">${GEMS[g].d(tt)}</div></div>
+     <div class="col"><button class="small" onclick="A.sellGem('${gk}')">Sat ${GEM_VAL[tt]}</button>${tt<5?`<button class="small green" ${n>=3&&S.gold>=GEM_VAL[tt]/2?'':'disabled'} title="3 taş + ${GEM_VAL[tt]/2} altın → 1 üst kademe" onclick="A.fuse('${gk}')">Birleştir</button>`:''}</div></div>`; }).join('');
+  const mats=Object.keys(MATS).map(k=>`<div class="mat">${img(matIcon(k))}<div style="flex:1"><div class="small">${MATS[k].n}</div><b>${S.mats[k]}</b> <span class="tiny mut">· ${MATS[k].v}</span></div>${S.mats[k]>0?`<button class="small" title="Tanesini ${Math.floor(MATS[k].v/2)} altına sat" onclick="A.sellMat('${k}',1)">Sat</button>`:''}</div>`).join('');
+  const buyT2=S.bossWins[3]>0, buyT3=S.up.hazine>0;
+  const buy=Object.keys(MATS).filter(k=>MATS[k].t===1||(buyT2&&MATS[k].t===2)||(buyT3&&MATS[k].t===3)).map(k=>{ const p=buyPrice(k); return `<div class="mat">${img(matIcon(k))}<div style="flex:1" class="small">${MATS[k].n}<div class="goldt">${p} altın</div></div><div class="col"><button class="small" ${S.gold>=p?'':'disabled'} onclick="A.buy('${k}',1)">+1</button><button class="small" ${S.gold>=p*5?'':'disabled'} onclick="A.buy('${k}',5)">+5</button></div></div>`; }).join('');
+  return `<div class="grid g2"><div>
+    <div class="panel"><h2>Ürünler (${S.items.length})</h2>${S.bardDays>0?'<div class="small goldt">🎵 Ozan bonusu: satış fiyatları +%20</div>':''}<div class="small mut">Müşteri istekleri genelde ${'%40-90'} daha fazla öder — önce Dükkân sekmesine bak!</div>
+      ${items?`<table class="list">${items}</table>`:'<div class="empty">Depoda ürün yok.</div>'}</div>
+    <div class="panel"><h2>Eşsiz Taşlar</h2><div class="small mut" style="margin-bottom:6px">Kuyumcu: aynı türden 3 taş + altın → 1 üst kademe taş.</div>${gems?`<div class="matgrid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${gems}</div>`:'<div class="empty">Taş yok. Zindanlarda düşer, boss\'lardan garanti çıkar.</div>'}</div>
+  </div><div>
+    <div class="panel"><h2>Malzemeler</h2><div class="matgrid">${mats}</div><div style="margin-top:6px"><button class="small" onclick="A.sellExtra()">Fazlalıkları sat (her birinden 10 üstünü)</button></div></div>
+    <div class="panel"><h2>Pazar — Satın Al</h2><div class="small mut" style="margin-bottom:6px">Pazardan almak pahalıdır; asıl kaynak zindanlardır. ${buyT2?'':'(2. kademe malzemeler 4. bölgenin boss\'u yenilince gelir.)'}</div><div class="matgrid">${buy}</div></div>
+  </div></div>`;
+}
+const buyPrice = k=> [0,9,30,90][MATS[k].t];
+
+// ---------- TAVERNA ----------
+function vTavern(){
+  const full=S.heroes.length>=S.heroSlots;
+  const cards=S.tavern.map((h,i)=>{ const ad=heroAtkDef(h);
+    return `<div class="card"><div class="row" style="align-items:flex-start">${img(heroSprite(h.cls,h.hair,h.skin),'hero-sprite')}<div class="col" style="flex:1"><b style="font-size:15px">${h.name}</b><div class="small"><b class="goldt">${CLASSES[h.cls].n}</b> · Seviye ${h.lvl} ${h.trait?`<span class="tag trait">${TRAITS[h.trait].n}</span>`:''}</div><div class="small">⚔ ${ad.atk} 🛡 ${ad.def}</div><div class="tiny mut">${CLASSES[h.cls].d}</div>${h.trait?`<div class="tiny" style="color:#ffd9a0">${TRAITS[h.trait].d}</div>`:''}</div></div>
+     <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="gold" ${!full&&S.gold>=h.cost?'':'disabled'} onclick="A.hire(${i})">Kirala: ${fmt(h.cost)} altın</button></div></div>`; }).join('');
+  const nextSlot=SLOT_COST[S.heroSlots];
+  return `<div class="panel"><h2>Taverna</h2><div class="small mut">Her 7 günde yeni adaylar gelir (sonraki: Gün ${S.tavernNext}). Açtığın bölge arttıkça adayların seviyesi yükselir. ${S.bossWins[2]?'':'Bard: 3. boss sonrası. '}${S.bossWins[5]?'':'Paladin: 6. boss sonrası.'}</div>
+    <div class="row" style="margin:8px 0;gap:8px"><button ${S.gold>=25?'':'disabled'} onclick="A.reroll()">Yeni adaylar çağır (25 altın)</button>
+    <span class="small">Kahraman yuvası: <b>${S.heroes.length}/${S.heroSlots}</b></span>${S.heroSlots<MAX_SLOTS?`<button class="gold small" ${S.gold>=nextSlot?'':'disabled'} onclick="A.buySlot()">+1 yuva: ${fmt(nextSlot)} altın</button>`:''}</div>
+    ${full?'<div class="small warn">Yuvalar dolu — kiralamak için yuva al ya da birini kov.</div>':''}
+    <div class="cards">${cards}</div></div>
+    <div class="panel"><h2>İstatistikler</h2><div class="small">Başarılı görev: ${S.stats.qWin} · Başarısız: ${S.stats.qLoss} · Üretilen: ${S.stats.crafted} · Satılan: ${S.stats.sold} · Kazanılan altın: ${fmt(S.stats.goldEarned)} · Kaybedilen kahraman: ${S.stats.deaths} · Yenilen boss: ${S.bossWins.filter(x=>x).length}/10</div></div>`;
+}
+function vLog(){ return `<div class="panel"><h2>Günlük</h2><div class="log">${S.log.map(l=>`<div class="${l.c}"><span class="d">Gün ${l.d}</span>${l.t}</div>`).join('')}</div></div>`; }
+
+// ---------- gün sonu raporu ----------
+function showEvents(ev,daysPassed){
+  const imp=ev.filter(e=>e.kind==='quest'||e.kind==='craft'||e.kind==='train');
+  if(!imp.length){
+    const parts=[]; for(const e of ev){ if(e.kind==='heal') parts.push(`✚ ${e.name} iyileşti`); if(e.kind==='cust') parts.push(`🧑 ${e.n} yeni müşteri`); if(e.kind==='custgone') parts.push(`${e.n} müşteri gitti`); if(e.kind==='tavern') parts.push('🍺 Tavernaya yeni adaylar geldi'); }
+    toast(`Gün ${S.day}${parts.length?' — '+parts.join(' · '):''}`); return;
+  }
+  let h=`<h2>${daysPassed>1?daysPassed+' gün geçti':'Gün sonu'} — Gün ${S.day}</h2>`;
+  for(const e of ev){
+    if(e.kind==='quest'){
+      const z=ZONES[e.zone];
+      const got=Object.entries(e.got).map(([k,n])=>`<span style="white-space:nowrap">${img(matIcon(k),'ico sm',MATS[k].n)}×${n}</span>`).join(' ');
+      const gems=e.gemsGot.map(([g,t])=>`<span class="goldt" style="white-space:nowrap">${img(gemIcon(g),'ico sm')} ${GEMS[g].n} ${ROMAN[t]}!</span>`).join(' ');
+      h+=`<div class="ev" style="align-items:flex-start"><div class="row" style="gap:0">${e.heroes.map(x=>`<img class="px hero-sprite sm" src="${heroSprite(x.cls,x.hair,x.skin)}" style="${x.dead?'filter:grayscale(1) brightness(.5)':''}">`).join('')}</div>
+        <div style="flex:1"><div><b class="${e.success?'good':'bad'}">${e.success?'✔ BAŞARILI':'✘ BAŞARISIZ'}</b> — ${e.heroes.map(x=>x.name).join(', ')} · ${z.n}${e.boss?' · <b class="bad">BOSS: '+z.boss+'</b>':''}</div>
+        <div class="small">${got||'<span class="mut">Ganimet yok</span>'} ${e.gold?`${coin()} <b class="goldt">+${fmt(e.gold)}</b>`:''} ${gems}</div>
+        ${e.lines.map(l=>`<div class="small ${l.startsWith('☠')?'bad':(l.startsWith('⬆')||l.startsWith('🗺')?'goldt':'')}">${l}</div>`).join('')}</div></div>`;
+    } else if(e.kind==='train'){
+      h+=`<div class="ev">${img(heroSprite(e.cls,e.hair,e.skin),'hero-sprite sm')}<div style="flex:1"><div>🏋 <b>${e.name}</b> eğitimi tamamladı.</div>${e.lines.map(l=>`<div class="small goldt">${l}</div>`).join('')}</div></div>`;
+    } else if(e.kind==='craft'){
+      h+=`<div class="ev">${itemImg(e.it,'ico lg')}<div style="flex:1"><div class="small mut">${CRAFTERS[e.k].n} bitirdi:</div><div>${itemLine(e.it)}</div><div class="tiny mut">${itemTip(e.it)}</div>${e.lines.map(l=>`<div class="small goldt">${l}</div>`).join('')}</div></div>`;
+    }
+  }
+  const other=[]; for(const e of ev){ if(e.kind==='heal') other.push(`✚ ${e.name} iyileşti.`); if(e.kind==='cust') other.push(`🧑 ${e.n} yeni müşteri geldi.`); if(e.kind==='custgone') other.push(`${e.n} müşteri beklemekten sıkılıp gitti.`); if(e.kind==='tavern') other.push('🍺 Tavernaya yeni adaylar geldi.'); }
+  if(other.length) h+=`<div class="small mut" style="margin-top:8px">${other.join(' · ')}</div>`;
+  if(S.won && !S.wonShown){ S.wonShown=true; h+=`<div class="panel" style="margin-top:10px;text-align:center"><h2>👑 ZAFER!</h2>Kızıl Ejder Kraliçesi düştü. ${S.day}. günde efsane oldun! Oynamaya devam edebilirsin.</div>`; }
+  h+=`<div style="text-align:right;margin-top:10px"><button class="green" onclick="closeModal()">Devam ▶</button></div>`;
+  openModal(h);
+}
+
+// =====================================================================
+//  EYLEM TABLOSU
+// =====================================================================
+const A = {
+  tab(k){ TAB=k; render(); },
+  day(){ if($('modal').classList.contains('on')) return; const ev=endDay(); save(); render(); showEvents(ev,1); },
+  ff(){
+    if($('modal').classList.contains('on')) return;
+    const active=S.quests.length||CRAFTER_ORDER.some(k=>S.crafters[k].queue.length);
+    if(!active){ toast('Yolda görev ya da atölyede iş yok — önce bir şey başlat.'); return; }
+    let all=[],n=0; for(;n<30;){ const ev=endDay(); n++; all=all.concat(ev); if(ev.some(e=>e.kind==='quest'||e.kind==='craft'||e.kind==='train')) break; }
+    save(); render(); showEvents(all,n);
+  },
+  menu(){ openModal(`<h2>Kayıt</h2><div class="small mut" style="margin-bottom:10px">Oyun her hamlede bu tarayıcıya otomatik kaydedilir. Başka bilgisayarda oynamak ya da yedek almak için kaydı dosyaya indir; diğer bilgisayarda "Dosyadan yükle" ile aç.</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="green" onclick="exportSave()">💾 Kaydı dosyaya indir</button><button onclick="$('fileIn').click()">📂 Dosyadan yükle</button><button onclick="A.help()">❓ Nasıl oynanır</button><button class="red" onclick="A.reset()">Yeni oyun</button></div>
+    <div style="text-align:right;margin-top:12px"><button onclick="closeModal()">Kapat</button></div>`); },
+  reset(){ openModal(`<h2>Yeni oyun?</h2><p>Mevcut ilerleme silinecek. Önce kaydı indirmek isteyebilirsin.</p><div class="row" style="justify-content:flex-end"><button onclick="closeModal()">Vazgeç</button><button class="red" onclick="A.doReset()">Evet, sıfırla</button></div>`); },
+  doReset(){ newGame(); S.intro=true; save(); closeModal(); TAB='shop'; render(); },
+  help(){ openModal(HELP+`<div style="text-align:right;margin-top:10px"><button class="green" onclick="S.intro=true;save();closeModal()">Başla ▶</button></div>`); },
+  sendMenu(zi){ sendMenu(zi); },
+  mode(m,zi){ UI.sendMode=m; sendMenu(zi); },
+  send(ids,zi,m,boss){ const ok=sendQuest(ids,zi,m,boss); if(boss){ if(ok) UI.bossSel=[]; bossMenu(zi); } else sendMenu(zi); },
+  bossMenu(zi){ bossMenu(zi); },
+  bossToggle(id,zi){ const s=UI.bossSel; const i=s.indexOf(id); if(i>=0) s.splice(i,1); else { if(s.length>=3) { toast('En fazla 3 kahraman.'); return; } s.push(id);} bossMenu(zi); },
+  equipMenu(hid,slot){
+    const h=heroById(hid), C=CLASSES[h.cls];
+    const ok = slot==='potion' ? S.items.filter(i=>i.type==='pot'&&POTIONS[i.p].slot) : S.items.filter(i=>i.type==='eq'&&(slot==='weapon'?C.weap:C.arm).includes(i.cat));
+    const label=slot==='weapon'?'Silah':(slot==='armor'?'Zırh':'İksir');
+    const allowed = slot==='potion'?'Güç, Hız veya Hayat iksiri':(slot==='weapon'?C.weap:C.arm).map(c=>CATS[c].n).join(', ');
+    const rows=ok.sort((a,b)=>(b.atk+b.def)-(a.atk+a.def)).map(it=>`<tr><td style="width:40px">${itemImg(it)}</td><td>${itemLine(it)}<div class="tiny mut">${itemTip(it)}</div></td><td><button class="green small" onclick="A.equip(${hid},'${slot}',${it.id})">Tak</button></td></tr>`).join('');
+    openModal(`<h2>${h.name} — ${label}</h2><div class="small mut">${C.n} şunları kullanabilir: ${allowed}</div>
+      ${h[slot]?`<div class="row" style="margin:8px 0">Takılı: ${itemImg(h[slot])} ${itemLine(h[slot])} <button class="small" onclick="A.unequip(${hid},'${slot}')">Çıkar</button></div>`:''}
+      ${rows?`<table class="list">${rows}</table>`:'<div class="empty">Depoda uygun eşya yok. Atölyede üretebilirsin.</div>'}
+      <div style="text-align:right;margin-top:10px"><button onclick="closeModal()">Kapat</button></div>`);
+  },
+  equip(hid,slot,iid){ const h=heroById(hid); if(!h||h.busy) return; const it=S.items.find(i=>i.id===iid); if(!it) return; S.items=S.items.filter(i=>i!==it); if(h[slot]) S.items.push(h[slot]); h[slot]=it; closeModal(); save(); render(); },
+  unequip(hid,slot){ const h=heroById(hid); if(!h||h.busy||!h[slot]) return; S.items.push(h[slot]); h[slot]=null; closeModal(); save(); render(); },
+  heal(hid){ const h=heroById(hid); const p=S.items.find(i=>i.type==='pot'&&i.p==='sifa'); if(!h||!p) return; S.items=S.items.filter(i=>i!==p); h.inj=null; toast(h.name+' iyileşti.'); save(); render(); },
+  fire(hid){ const h=heroById(hid); openModal(`<h2>${h.name} kovulsun mu?</h2><p>Ekipmanı depoya geri döner.</p><div class="row" style="justify-content:flex-end"><button onclick="closeModal()">Vazgeç</button><button class="red" onclick="A.doFire(${hid})">Kov</button></div>`); },
+  doFire(hid){ const h=heroById(hid); if(!h||h.busy) return; for(const s of ['weapon','armor','potion']) if(h[s]) S.items.push(h[s]); S.heroes=S.heroes.filter(x=>x!==h); log(h.name+' dükkândan ayrıldı.'); closeModal(); save(); render(); },
+  craft(k,job){ enqueueCraft(k,job); },
+  train(hid){ const h=heroById(hid); if(!h||h.busy||h.inj) return; const c=trainCost(h); if(S.gold<c) return toast('Yetersiz altın.'); S.gold-=c; const q={id:uid(),heroes:[h.id],zone:-1,mode:'egitim',daysLeft:3,total:3}; S.quests.push(q); h.busy=q.id; log(`${h.name} eğitime başladı (${fmt(c)} altın).`); save(); render(); },
+  upgrade(k){ const U=UPGRADES[k]; if(S.up[k]||S.gold<U.cost) return; S.gold-=U.cost; S.up[k]=1; log(`Dükkân geliştirildi: ${U.n}`,'goldt'); toast(U.n+' tamamlandı!'); save(); render(); },
+  craftEq(k,cat,t){ const key=cat+t, gk=UI.gemSel[key]; let gem=null; if(gk){ const [g,tt]=gk.split('_'); gem={g,t:+tt}; if(!(S.gems[gk]>0)){ UI.gemSel[key]=''; gem=null; } } enqueueCraft(k,{kind:'eq',cat,tier:t,gem}); if(gem && !(S.gems[gk]>0)) UI.gemSel[key]=''; render(); },
+  unlockCrafter(k){ const C=CRAFTERS[k]; if(S.gold<C.cost) return; S.gold-=C.cost; S.crafters[k].unlocked=true; log(C.n+' dükkâna katıldı.','goldt'); save(); render(); },
+  sell(iid){ const it=S.items.find(i=>i.id===iid); if(!it) return; const v=Math.round(it.value*(S.bardDays>0?1.2:1)); S.items=S.items.filter(i=>i!==it); S.gold+=v; S.stats.sold++; S.stats.goldEarned+=v; toast(`${it.name} satıldı: +${fmt(v)} altın`); save(); render(); },
+  serve(cid){ const cu=S.customers.find(c=>c.id===cid); if(!cu) return; const m=custMatches(cu).sort((a,b)=>a.value-b.value);
+    openModal(`<h2>${cu.name}</h2><div class="small">İstiyor: <b>${custDesc(cu)}</b> · Teklif ${coin()} <b class="goldt">${fmt(cu.offer)}</b> <span class="mut">(daha değerli bir eşya verirsen, değerinin 1,25 katını öder)</span></div>
+     <table class="list" style="margin-top:8px">${m.map(it=>{ const pay=Math.max(cu.offer,Math.round(it.value*1.25)); return `<tr><td style="width:40px">${itemImg(it)}</td><td>${itemLine(it)}<div class="tiny mut">Normal değer: ${fmt(it.value)}</div></td><td><button class="gold small" onclick="A.doServe(${cid},${it.id})">Ver: ${fmt(pay)}</button></td></tr>`; }).join('')}</table>
+     <div style="text-align:right;margin-top:10px"><button onclick="closeModal()">Kapat</button></div>`); },
+  doServe(cid,iid){ const cu=S.customers.find(c=>c.id===cid), it=S.items.find(i=>i.id===iid); if(!cu||!it) return; const pay=Math.max(cu.offer,Math.round(it.value*1.25)); S.items=S.items.filter(i=>i!==it); S.customers=S.customers.filter(c=>c!==cu); S.gold+=pay; S.stats.sold++; S.stats.goldEarned+=pay; log(`${cu.name}'a ${it.name} satıldı: +${fmt(pay)} altın.`,'goldt'); toast(`+${fmt(pay)} altın — ${cu.name} memnun!`); closeModal(); save(); render(); },
+  sellGem(gk){ if(!(S.gems[gk]>0)) return; const t=+gk.split('_')[1]; S.gems[gk]--; S.gold+=GEM_VAL[t]; S.stats.goldEarned+=GEM_VAL[t]; save(); render(); },
+  fuse(gk){ const [g,ts]=gk.split('_'), t=+ts; if(t>=5||!(S.gems[gk]>=3)||S.gold<GEM_VAL[t]/2) return; S.gems[gk]-=3; S.gold-=GEM_VAL[t]/2; addGem(g,t+1); toast(`${GEMS[g].n} ${ROMAN[t+1]} elde edildi!`); log(`Kuyumcu: 3 ${GEMS[g].n} ${ROMAN[t]} → 1 ${GEMS[g].n} ${ROMAN[t+1]}`,'goldt'); save(); render(); },
+  sellMat(k,n){ n=Math.min(n,S.mats[k]); if(n<=0) return; S.mats[k]-=n; const v=Math.floor(MATS[k].v/2)*n; S.gold+=v; save(); render(); },
+  sellExtra(){ let v=0; for(const k in MATS){ const ex=S.mats[k]-10; if(ex>0){ S.mats[k]-=ex; v+=Math.floor(MATS[k].v/2)*ex; } } S.gold+=v; toast(v?`Fazlalıklar satıldı: +${fmt(v)} altın`:'Satılacak fazlalık yok.'); save(); render(); },
+  buy(k,n){ const p=buyPrice(k)*n; if(S.gold<p) return; S.gold-=p; S.mats[k]+=n; save(); render(); },
+  hire(i){ const h=S.tavern[i]; if(!h||S.heroes.length>=S.heroSlots||S.gold<h.cost) return; S.gold-=h.cost; delete h.cost; S.heroes.push(h); S.tavern.splice(i,1); log(`${h.name} (${CLASSES[h.cls].n}) kiralandı.`,'goldt'); toast(h.name+' ekibe katıldı!'); save(); render(); },
+  reroll(){ if(S.gold<25) return; S.gold-=25; refreshTavern(); save(); render(); },
+  buySlot(){ const c=SLOT_COST[S.heroSlots]; if(S.heroSlots>=MAX_SLOTS||S.gold<c) return; S.gold-=c; S.heroSlots++; save(); render(); },
+};
+
+const HELP = `<h2>Nasıl Oynanır</h2>
+<div class="small" style="line-height:1.6">
+<p><b>Sen bir tüccarsın.</b> Kahramanların zindanlara gidip malzeme toplar, zanaatkârların bu malzemelerden silah, zırh ve iksir üretir. Ürettiğin eşyaları ya kahramanlarına giydirirsin ya da satarsın.</p>
+<p><b>⏱ Zaman gerçek değil, gün gün akar.</b> Hiçbir şey beklemek zorunda değilsin: <span class="kbd">▶ Günü Bitir</span> (Boşluk) bir gün ilerletir, <span class="kbd">⏩ Biri Bitene Kadar</span> (F) bir görev ya da üretim bitene kadar sarar. Beş günlük bir sefer, birkaç tıklama sürer.</p>
+<p><b>⚔ Görevler:</b> Güç oranı = kahramanın gücü ÷ bölgenin zorluğu. Oran 0,8'in üzerindeyse kahraman <b>ölemez</b>; en kötü ihtimalle yaralanır. Ölüm sadece sınırı zorladığında (oran 0,8 altı) ya da <b>yaralı</b> kahramanı gönderdiğinde mümkündür. Gönder ekranında başarı ve ölüm yüzdeleri hep gösterilir. Hayat İksiri takılıysa ölüm engellenir.</p>
+<p><b>☠ Boss'lar:</b> 2-3 kişilik grupla saldırılır. Yenince sonraki bölge açılır ve garantili eşsiz taş düşer. Grupta Cleric olması çok işe yarar.</p>
+<p><b>💎 Eşsiz taşlar (I–V):</b> Yakut (saldırı), Safir (savunma), Zümrüt (başarı + ganimet), Ruh Taşı (ölüm riski azaltır + tecrübe). Zor bölgelerden yüksek kademe taş düşer. Üretim sırasında tarifin altındaki 💎 menüsünden taş seçersen <b>eşsiz</b> bir eşya çıkar ("Magma Mithril Kılıç" gibi). Zanaatkârın seviyesi ne kadar yüksekse o kadar yüksek kademe taş işleyebilir. 3 aynı taş → 1 üst kademe (Depo).</p>
+<p><b>★ Efsanevi tarifler:</b> Zanaatkâr seviye 7-9 + IV/V kademe taş + nadir malzeme ister. Özel güçleri vardır.</p>
+<p><b>🧑 Müşteriler:</b> Dükkâna gelen müşteriler belirli eşyalar ister ve normal fiyatın %40-90 fazlasını öder. Asıl kâr buradan gelir.</p>
+<p><b>🍺 Taverna:</b> Her hafta yeni kahramanlar gelir; her birinin sınıf yeteneği ve bir kişilik özelliği vardır (Şanslı, Gözü Kara, Temkinli…).</p>
+<p><b>💾 Kayıt:</b> Otomatik olarak bu tarayıcıya kaydedilir. Başka bilgisayarda oynamak için ☰ menüsünden kaydı dosyaya indir, orada dosyadan yükle.</p>
+<p class="goldt">Hedef: 10. bölgedeki Kızıl Ejder Kraliçesi'ni yen.</p>
+</div>`;
+
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT') return;
+  if($('modal').classList.contains('on')){ if(e.key==='Escape'||e.key==='Enter'){ closeModal(); e.preventDefault(); } return; }
+  if(e.key===' '){ e.preventDefault(); A.day(); }
+  else if(e.key==='f'||e.key==='F'){ A.ff(); }
+  else if(/^[1-7]$/.test(e.key)){ A.tab(TABS[+e.key-1][0]); }
+});
+
+// başlat
+if(!load()){ newGame(); save(); }
+// sitede: kalıcı depolama iste + çevrimdışı/ana ekran desteği
+try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+if(!S.intro) A.help();
+window.G={get S(){return S;},A,questCalc,endDay,heroPower,effects,enqueueCraft,ZONES,LEGENDS,CATS,recipeMats,newGame};
+</script>
+</body>
+</html>
