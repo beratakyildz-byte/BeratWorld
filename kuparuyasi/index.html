@@ -52,10 +52,10 @@ body.tamekran #game{position:fixed;inset:0;margin:auto;width:min(100vw,150vh);he
 .clubs{display:flex;gap:1em;flex-wrap:wrap;justify-content:center}
 .club{width:12em;background:#0b1a10;border:3px solid #24402e;padding:.8em;text-align:center;cursor:pointer}
 .club:hover,.club.sel{border-color:var(--acc)}
-.club canvas{width:96px;height:144px}
+.club canvas{width:6.4em;height:9.6em}
 .clubs.kucuk{gap:.35em;max-width:62em}
 .clubs.kucuk .club{width:7em;padding:.3em .2em .25em}
-.clubs.kucuk .club canvas{width:58px;height:87px}
+.clubs.kucuk .club canvas{width:3.9em;height:5.8em}
 .clubs.kucuk .club b{font-size:.72em;margin-top:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .club b{display:block;font-family:Consolas,monospace;font-size:1.1em;margin-top:.3em}
 .club small{color:var(--mut)}
@@ -76,6 +76,18 @@ input.name{font-family:Consolas,monospace;font-size:1.3em;padding:.4em .6em;back
 .foot a{color:var(--mut)}
 .toast{position:absolute;left:50%;top:9%;transform:translateX(-50%);background:#000c;border:2px solid var(--acc);padding:.3em .9em;font-family:Consolas,monospace;color:var(--acc);pointer-events:none}
 /* menüler oyun içindeki panellerle aynı görünümde */
+table.tablo{border-collapse:collapse;background:#000;border:3px solid #f2f2f2;border-radius:10px;font-size:.82em;font-weight:bold}
+table.tablo th{color:#ffd23f;padding:.25em .5em;border-bottom:2px solid #f2f2f2}
+table.tablo td{padding:.18em .5em;text-align:center;border-bottom:1px solid #222}
+table.tablo tr.biz td{background:#3a2f05;color:#ffd23f}
+table.tablo tr.lider td:first-child{color:#7dff9a}
+table.tablo tr.dusme td:first-child{color:#ff6b6b}
+table.tablo tr.ara td{color:#777;padding:0}
+table.tablo .renk{display:inline-block;width:.8em;height:.8em;margin-right:.45em;border:1px solid #000;vertical-align:-.1em}
+.sonuclar{font-size:.78em;max-width:40em;width:100%}
+.sonuclar div{display:grid;grid-template-columns:1fr 4em 1fr;gap:.5em;padding:.08em 0}
+.sonuclar div span:first-child{text-align:right}.sonuclar div b{text-align:center;color:#ffd23f}
+.sonuclar div.biz{color:#ffd23f}
 .screen{font-family:Consolas,"Courier New",monospace}
 .screen h2{color:#ffd23f;text-shadow:3px 3px 0 #000}
 .btn{background:#000;color:#fff;border:3px solid #f2f2f2;border-radius:10px;box-shadow:0 0 0 3px #000,0 6px 14px #0008;font-weight:bold;letter-spacing:1px}
@@ -418,6 +430,72 @@ function seviyeStat(s,role,L){ const d=(role==='KL'?KGUC(L):GUC(L))-dogalGuc(s,r
 function seviyeOfset(club){ const R_=ROSTERS[club], saha=R_.filter(r=>r[2]!=='KL'), ort=saha.reduce((a,r)=>a+dogalGuc(r[3],r[2]),0)/saha.length;
   return R_.map(r=>r[2]==='KL'?0:clamp(Math.round((dogalGuc(r[3],r[2])-ort)/3),-2,2)); }
 const TURLAR=['1. Tur','2. Tur','Çeyrek Final','Yarı Final','Final'];
+const LIG_HAFTA=34;
+// takımların ligdeki güç farkı (seviye cinsinden): büyükler biraz önde, yeni çıkanlar biraz geride
+const LIG_GUC={gs:1,fb:1,bjk:1,trabzon:.5,basaksehir:.5,goztepe:.25,samsun:.25,amed:-.75,corum:-.75,erzurum:-.75};
+const ligGuc=k=>LIG_GUC[k]||0;
+function ligKur(sezon){
+  const ks=Object.keys(CLUBS); let t=sezon*104729+SET.club.charCodeAt(0)*31+7; const rnd=()=>{ t=(t*16807)%2147483647; return t/2147483647; };
+  const l=ks.slice(); for(let i=l.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [l[i],l[j]]=[l[j],l[i]]; }
+  const n=l.length, ilk=[]; let r=l.slice();
+  for(let h=0;h<n-1;h++){ const w=[]; for(let i=0;i<n/2;i++){ const a=r[i], b=r[n-1-i]; w.push((h+i)%2?[a,b]:[b,a]); } ilk.push(w); r=[r[0],r[n-1]].concat(r.slice(1,n-1)); }
+  const fik=ilk.concat(ilk.map(w=>w.map(([a,b])=>[b,a])));   // ikinci yarı: rövanşlar
+  const tablo={}; for(const k of ks) tablo[k]={O:0,G:0,B:0,M:0,AG:0,YG:0};
+  SET.lig={sezon,hafta:0,fik,tablo,son:null,kulup:SET.club,bitti:null}; saveSet(); return SET.lig;
+}
+function ligHazir(){ if(!SET.lig||SET.lig.kulup!==SET.club) ligKur((SET.lig&&SET.lig.sezon)||1); return SET.lig; }
+function ligBizimMac(){ const L=ligHazir(), w=L.fik[Math.min(L.hafta,LIG_HAFTA-1)], m=w.find(x=>x[0]===SET.club||x[1]===SET.club); return {ev:m[0]===SET.club,rakip:m[0]===SET.club?m[1]:m[0]}; }
+function poisson(l){ const L=Math.exp(-l); let k=0,p=1; do{ k++; p*=Math.random(); }while(p>L); return k-1; }
+function ligSimule(ev,dep){ const d=ligGuc(ev)-ligGuc(dep); return [poisson(Math.max(.3,1.45*Math.exp(.25*d))),poisson(Math.max(.25,1.12*Math.exp(-.25*d)))]; }
+function ligKaydet(a,b,ga,gb){ const T=SET.lig.tablo, A=T[a], B=T[b]; A.O++; B.O++; A.AG+=ga; A.YG+=gb; B.AG+=gb; B.YG+=ga; if(ga>gb){ A.G++; B.M++; } else if(ga<gb){ B.G++; A.M++; } else { A.B++; B.B++; } }
+const ligPuan=x=>x.G*3+x.B;
+function ligSirala(){ const T=SET.lig.tablo; return Object.keys(T).sort((x,y)=>{ const a=T[x], b=T[y]; return ligPuan(b)-ligPuan(a)||(b.AG-b.YG)-(a.AG-a.YG)||b.AG-a.AG||CLUBS[x].n.localeCompare(CLUBS[y].n,'tr'); }); }
+// bizim maçımız oynandı: haftanın diğer 8 maçı da oynanır, tablo güncellenir
+function ligIsle(bg,rg){
+  const L=SET.lig, w=L.fik[L.hafta], son=[];
+  for(const [h,a] of w){ let gh,ga; if(h===SET.club){ gh=bg; ga=rg; } else if(a===SET.club){ gh=rg; ga=bg; } else [gh,ga]=ligSimule(h,a); ligKaydet(h,a,gh,ga); son.push([h,a,gh,ga]); }
+  L.son={hafta:L.hafta+1,mac:son}; L.hafta++;
+  if(L.hafta>=LIG_HAFTA){ const sr=ligSirala(), sira=sr.indexOf(SET.club)+1; L.bitti={sampiyon:sr[0],sira}; const K=KAR(); if(sira===1) K.lig=(K.lig||0)+1; }
+  saveSet(); return L.bitti;
+}
+function startLigMaci(){
+  const L=ligHazir(); if(L.hafta>=LIG_HAFTA){ showLig(); return; }
+  const K=KAR(), m=ligBizimMac(); SET.opp=m.rakip; saveSet();
+  SCREEN='match'; newMatch(SET.club,m.rakip,SET.hero||'Kaptan',false,{biz:K.lvl,rakip:clamp(Math.round(K.lvl+ligGuc(m.rakip)),1,HERO_MAX_LVL)});
+  M.mod='lig'; M.ligEv=m.ev; ui.innerHTML=''; renderUI(); addEvent(`Süper Lig ${L.hafta+1}. hafta`);
+}
+function tabloHTML(kisa){
+  const L=SET.lig, sr=ligSirala(), T=L.tablo, biz=sr.indexOf(SET.club);
+  let satirlar=sr.map((k,i)=>[k,i]);
+  if(kisa){ const g=new Set([0,1,2,3,biz-1,biz,biz+1].filter(i=>i>=0&&i<sr.length)); satirlar=satirlar.filter(([k,i])=>g.has(i)); }
+  let onceki=-1;
+  return `<table class="tablo"><tr><th>#</th><th style="text-align:left">Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AG</th><th>YG</th><th>AV</th><th>P</th></tr>${satirlar.map(([k,i])=>{ const x=T[k], ara=kisa&&onceki>=0&&i>onceki+1?'<tr class="ara"><td colspan="10">⋯</td></tr>':''; onceki=i;
+    const cl=(k===SET.club?'biz ':'')+(i===0?'lider ':'')+(i>=sr.length-3?'dusme':'');
+    return `${ara}<tr class="${cl}"><td>${i+1}</td><td style="text-align:left"><span class="renk" style="background:linear-gradient(90deg,${CLUBS[k].c1} 50%,${CLUBS[k].c2} 50%)"></span>${esc(CLUBS[k].n)}</td><td>${x.O}</td><td>${x.G}</td><td>${x.B}</td><td>${x.M}</td><td>${x.AG}</td><td>${x.YG}</td><td>${x.AG-x.YG>0?'+':''}${x.AG-x.YG}</td><td><b>${ligPuan(x)}</b></td></tr>`; }).join('')}</table>`;
+}
+function sonuclarHTML(){ const L=SET.lig; if(!L.son) return ''; return `<div class="box sonuclar"><b>${L.son.hafta}. haftanın sonuçları</b>${L.son.mac.map(([h,a,gh,ga])=>`<div class="${h===SET.club||a===SET.club?'biz':''}"><span>${esc(CLUBS[h].n)}</span><b>${gh} - ${ga}</b><span>${esc(CLUBS[a].n)}</span></div>`).join('')}</div>`; }
+function showLig(){
+  SCREEN='title'; M=null; const L=ligHazir(), K=KAR();
+  if(L.bitti){ const b=L.bitti;
+    ui.innerHTML=`<div class="screen" style="justify-content:flex-start"><h2>SÜPER LİG — ${L.sezon}. SEZON BİTTİ</h2>
+    <div class="mono" style="font-size:1.25em;color:${b.sira===1?'#ffd23f':'#fff'};text-align:center">${b.sira===1?'🏆 ŞAMPİYON OLDUN!':`Şampiyon: ${esc(CLUBS[b.sampiyon].n)} · Sen ${b.sira}. oldun`}</div>
+    ${tabloHTML(false)}<div class="row"><button class="btn sec" onclick="showTitle()">Ana menü</button><button class="btn" onclick="ligKur(${L.sezon+1});showLig()">${L.sezon+1}. sezona başla ▶</button></div></div>`; return; }
+  const m=ligBizimMac(), rl=clamp(Math.round(K.lvl+ligGuc(m.rakip)),1,HERO_MAX_LVL), sira=ligSirala().indexOf(SET.club)+1;
+  ui.innerHTML=`<div class="screen" style="justify-content:flex-start"><h2>SÜPER LİG — ${L.sezon}. SEZON</h2>
+  <div class="mono" style="text-align:center;font-size:1.1em">${L.hafta+1}. HAFTA / ${LIG_HAFTA} · Sıralaman: <b style="color:#ffd23f">${sira}.</b> · ${ligPuan(L.tablo[SET.club])} puan</div>
+  <div class="row" style="align-items:flex-start;gap:1em">
+   <div><div class="clubs"><div class="club sel"><div data-j="${SET.club}"></div><b>${esc(CLUBS[SET.club].n)}</b><small>Seviye ${K.lvl}${m.ev?' · İç saha':''}</small></div>
+    <div style="align-self:center;font:900 2em Consolas,monospace;color:#ffd23f">VS</div>
+    <div class="club"><div data-j="${m.rakip}"></div><b>${esc(CLUBS[m.rakip].n)}</b><small>Seviye ${rl}${m.ev?'':' · İç saha'}</small></div></div></div>
+   <div>${tabloHTML(true)}</div></div>
+  ${sonuclarHTML()}
+  <div class="row"><button class="btn sec" onclick="showTitle()">Ana menü</button><button class="btn sec" onclick="showTablo()">Puan durumu</button><button class="btn" onclick="startLigMaci()">${L.hafta+1}. hafta maçına çık ▶</button></div></div>`;
+  document.querySelector(`[data-j="${SET.club}"]`).appendChild(oyuncuKart(SET.club));
+  document.querySelector(`[data-j="${m.rakip}"]`).appendChild(oyuncuKart(m.rakip,{anim:'tac',fi:10,yuz:YUZ_HAVUZ[(m.rakip.charCodeAt(0)+m.rakip.length)%YUZ_HAVUZ.length]}));
+}
+function showTablo(){ SCREEN='title'; M=null; const L=ligHazir();
+  ui.innerHTML=`<div class="screen" style="justify-content:flex-start"><h2>PUAN DURUMU — ${L.hafta}. HAFTA</h2>${tabloHTML(false)}<div class="row"><button class="btn sec" onclick="showLig()">Geri</button></div></div>`; }
+window.showLig=showLig; window.showTablo=showTablo; window.startLigMaci=startLigMaci; window.ligKur=ligKur;
 function kupaRakip(){ const K=KAR(), others=Object.keys(CLUBS).filter(k=>k!==SET.club);
   let t=(K.sezon||1)*7919+SET.club.length*131+SET.club.charCodeAt(0); const rnd=()=>{ t=(t*16807)%2147483647; return t/2147483647; };
   const l=others.slice(); for(let i=l.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [l[i],l[j]]=[l[j],l[i]]; }
@@ -693,11 +771,12 @@ function kariyerIsle(){
   K.xp+=kazanc; K.mac++; K.gol+=ms.goals;
   while(K.lvl<HERO_MAX_LVL&&K.xp>=xpGerek(K.lvl)){ K.xp-=xpGerek(K.lvl); K.lvl++; }
   if(K.lvl>=HERO_MAX_LVL) K.xp=0;
-  const tur=K.asama||0, kazandi=sonuc==='g'; let kupa=false;
-  if(kazandi){ K.asama=tur+1; K.rakipLvl=null; if(K.asama>=TURLAR.length){ K.kupa=(K.kupa||0)+1; K.sezon=(K.sezon||1)+1; K.asama=0; kupa=true; } }
+  const tur=K.asama||0, kazandi=sonuc==='g'; let kupa=false, ligSon=null;
+  if(M.mod==='lig') ligSon=ligIsle(M.score[0],M.score[1]);
+  else if(kazandi){ K.asama=tur+1; K.rakipLvl=null; if(K.asama>=TURLAR.length){ K.kupa=(K.kupa||0)+1; K.sezon=(K.sezon||1)+1; K.asama=0; kupa=true; } }
   const yeniSp=heroSpListe(M.clubs[0],K.mac); saveSet();
   M.kariyerSonuc={parca,kazanc,eskiLvl,lvl:K.lvl,yeniSp:yeniSp.length>eskiSp?yeniSp[yeniSp.length-1]:null,
-    eskiSt:heroStats(eskiLvl),yeniSt:heroStats(K.lvl),tur:{kazandi,eski:tur,kupa,rakipLvl:M.lv?M.lv.rakip:K.lvl}};
+    eskiSt:heroStats(eskiLvl),yeniSt:heroStats(K.lvl),tur:M.mod==='lig'?null:{kazandi,eski:tur,kupa,rakipLvl:M.lv?M.lv.rakip:K.lvl},lig:M.mod==='lig'?{bitti:ligSon}:null};
 }
 function sonrakiSpYazi(){ const K=KAR(), x=HERO_SP.find(x=>x.mac>K.mac); return x?`${x.mac-K.mac} maç sonra yeni özel şut`:'Bütün özel şutlar açıldı'; }
 function kariyerHTML(){
@@ -710,6 +789,9 @@ function kariyerHTML(){
   }
   if(r.yeniSp) h+=`<div style="color:#ff9f43;font-weight:bold;margin-top:.4em">YENİ ÖZEL ŞUT: ★ ${esc(r.yeniSp.n)}</div><small>${r.yeniSp.cost} kondisyon harcar.</small>`;
   h+=`<div style="margin-top:.4em"><small>Takım seviyesi ${K.lvl}${K.lvl<HERO_MAX_LVL?` · sonraki seviyeye ${xpGerek(K.lvl)-K.xp} tecrübe`:' (en üst seviye)'} · ${K.mac} maç · ${sonrakiSpYazi()}</small></div>`;
+  if(r.lig){ const L=SET.lig, sira=ligSirala().indexOf(SET.club)+1;
+    h+=r.lig.bitti?`<div style="color:#ffe14a;font-weight:bold;margin-top:.5em">${r.lig.bitti.sira===1?'🏆 SÜPER LİG ŞAMPİYONU OLDUN!':`Sezon bitti: ${r.lig.bitti.sira}. sıradasın`}</div>`
+      :`<div style="color:#7dff9a;font-weight:bold;margin-top:.5em">Süper Lig: ${sira}. sıradasın · ${ligPuan(L.tablo[SET.club])} puan · ${L.hafta}/${LIG_HAFTA} hafta</div>`; }
   const T=r.tur;
   if(T){ if(T.kupa) h+=`<div style="color:#ffe14a;font-weight:bold;margin-top:.5em;font-size:1.15em">🏆 KUPAYI KAZANDIN! ${K.sezon}. sezon başlıyor.</div>`;
     else if(T.kazandi) h+=`<div style="color:#7dff9a;font-weight:bold;margin-top:.5em">TUR ATLADIN! Sıradaki: ${TURLAR[K.asama]} — ${esc(CLUBS[kupaRakip()].n)}</div>`;
@@ -2267,7 +2349,7 @@ function renderUI(){
   } else if(M.state==='full'){
     const r=M.score[0]>M.score[1]?'KAZANDIN!':(M.score[0]<M.score[1]?'KAYBETTİN':'BERABERE');
     h=`<div class="screen result" style="background:rgba(4,8,6,.9)"><h2>MAÇ SONU — ${r}</h2><div style="font-size:2.2em" class="mono">${esc(CLUBS[M.clubs[0]].n)} ${M.score[0]} - ${M.score[1]} ${esc(CLUBS[M.clubs[1]].n)}</div>${statsHTML(true)}${kariyerHTML()}
-    <div class="row"><button class="btn" onclick="startMatch()">${M.kariyerSonuc&&M.kariyerSonuc.tur&&M.kariyerSonuc.tur.kazandi?'Sonraki maç ▶':'Tekrar dene ▶'}</button><button class="btn sec" onclick="showKupaYolu()">Kupa yolu</button><button class="btn sec" onclick="showTitle()">Ana menü</button></div></div>`;
+    <div class="row">${M.mod==='lig'?`<button class="btn" onclick="showLig()">${SET.lig&&SET.lig.bitti?'Sezon sonu ▶':'Haftanın sonuçları ▶'}</button><button class="btn sec" onclick="showTablo()">Puan durumu</button>`:`<button class="btn" onclick="startMatch()">${M.kariyerSonuc&&M.kariyerSonuc.tur&&M.kariyerSonuc.tur.kazandi?'Sonraki maç ▶':'Tekrar dene ▶'}</button><button class="btn sec" onclick="showKupaYolu()">Kupa yolu</button>`}<button class="btn sec" onclick="showTitle()">Ana menü</button></div></div>`;
   } else if(M.state==='pause'){
     h=`<div class="screen" style="background:rgba(4,8,6,.85)"><h2>DURAKLATILDI</h2><button class="btn" onclick="resume()">Devam et</button><button class="btn sec" onclick="showHelp(true)">Nasıl oynanır</button><button class="btn sec" onclick="showTitle()">Maçı bırak</button></div>`;
   }
@@ -2359,13 +2441,12 @@ function showTitle(){
   SCREEN='title'; M=null;
   ui.innerHTML=`<div class="screen"><div class="tag">Türk futbolu · futbol RPG</div><h1>KUPA RÜYASI</h1>
   <div class="tag" style="margin-bottom:.8em">Sahaya çık, karşılaş, seç, kazan</div>
-  ${SET.hero&&SET.kar?`<button class="btn" onclick="showKupaYolu()">Kupa Yolu'na Devam ▶</button><button class="btn sec" onclick="yeniKariyer()">Yeni Kariyer</button>`:`<button class="btn" onclick="showClub()">Yeni Kariyer — Kupa Yolu</button>`}
-  <button class="btn sec" disabled>Lig Tablosu · Kadro · İstatistik<span class="soon">2-3. aşama</span></button>
+  ${SET.hero&&SET.kar?`<button class="btn" onclick="showLig()">Süper Lig Kariyeri ▶</button><button class="btn sec" onclick="showTablo()">Puan Durumu</button><button class="btn sec" onclick="showKupaYolu()">Kupa Yolu</button><button class="btn sec" onclick="yeniKariyer()">Yeni Kariyer</button>`:`<button class="btn" onclick="showClub()">Yeni Kariyer — Süper Lig</button>`}
   <button class="btn sec" onclick="showHelp()">Nasıl Oynanır</button>
   <button class="btn sec" onclick="showSettings()">Ayarlar</button>
   <div class="foot">1. aşama: oynanabilir maç motoru. Kariyer, lig, gelişim ve Avrupa sonraki aşamalarda gelecek.<br>Kulüp isimleri ve renkleri hayran yapımı bu oyunda referans amaçlıdır; futbolcular kurgusaldır.</div></div>`;
 }
-function yeniKariyer(){ if(SET.kar&&!confirm('Yeni kariyer başlasın mı? Karakterinin seviyesi ve kupa yolu sıfırlanır.')) return; SET.kar=null; saveSet(); showClub(); }
+function yeniKariyer(){ if(SET.kar&&!confirm('Yeni kariyer başlasın mı? Karakterinin seviyesi, lig ve kupa yolu sıfırlanır.')) return; SET.kar=null; SET.lig=null; saveSet(); showClub(); }
 function showKupaYolu(){
   SCREEN='title'; M=null; const K=KAR(), rk=kupaRakip(), rl=K.rakipLvl==null?K.lvl:K.rakipLvl, tur=K.asama||0;
   ui.innerHTML=`<div class="screen"><h2>KUPA YOLU — ${K.sezon||1}. SEZON</h2>
@@ -2387,14 +2468,14 @@ function showClub(){
   <div class="mono" id="kulupBilgi" style="text-align:center;color:#ffd23f">${esc(CLUBS[SET.club].n)} · 5. maçta özel şut: ★ ${esc(CLUBS[SET.club].hs)}</div>
   <div class="mono" style="text-align:center;margin:.3em 0">Karakterin: <b>Seviye ${KAR().lvl}</b> · ${KAR().mac} maç · ${KAR().gol} gol · ${sonrakiSpYazi()}${KAR().mac>=5?' · Açılan: '+heroSpListe(SET.club,KAR().mac).map(x=>'★ '+esc(x.n)).join(', '):''}</div>
   <div class="row"><input class="name" id="hname" maxlength="16" placeholder="Karakterinin adı" value="${esc(SET.hero||'')}"></div>
-  <div class="row"><button class="btn sec" onclick="showTitle()">Geri</button><button class="btn" onclick="quickStart()">Maça çık ▶</button></div>
-  <div class="foot">Karakterin takımın 10 numaralı forveti olur. Takımınla birlikte 1. seviyeden başlarsın; maç oynadıkça hepiniz tecrübe kazanıp güçlenirsiniz, karakterin her 5 maçta yeni bir özel şut öğrenir. Kupa yolunda rakipler her zaman senin seviyene göre kurulur.</div></div>`;
+  <div class="row"><button class="btn sec" onclick="showTitle()">Geri</button><button class="btn" onclick="quickStart()">Lige başla ▶</button></div>
+  <div class="foot">Karakterin takımın 10 numaralı forveti olur. 18 takımlı Süper Lig'de 34 hafta oynarsın; her haftadan sonra diğer takımlar da maçlarını oynar ve puan durumu güncellenir. Maç oynadıkça takımınla birlikte güçlenirsin, karakterin her 5 maçta yeni bir özel şut öğrenir.</div></div>`;
   for(const k of Object.keys(CLUBS)) document.querySelector(`[data-j="${k}"]`).appendChild(oyuncuKart(k));
 }
 function selClub(k){ SET.club=k; if(SET.opp===k) SET.opp=Object.keys(CLUBS).find(x=>x!==k); document.querySelectorAll('.club').forEach(e=>e.classList.toggle('sel',e.dataset.k===k)); const b=$('kulupBilgi'); if(b) b.textContent=`${CLUBS[k].n} · 5. maçta özel şut: ★ ${CLUBS[k].hs}`; }
 function quickStart(){
   const n=($('hname').value||'').trim(); if(!n){ $('hname').focus(); $('hname').style.borderColor='#e5484d'; return; }
-  SET.hero=n; const others=Object.keys(CLUBS).filter(k=>k!==SET.club); SET.opp=others[Math.floor(Math.random()*others.length)]; saveSet(); startMatch();
+  SET.hero=n; KAR(); if(!SET.lig||SET.lig.kulup!==SET.club) ligKur(1); saveSet(); showLig();
 }
 function showOpp(){
   const n=($('hname').value||'').trim(); if(!n){ $('hname').focus(); $('hname').style.borderColor='#e5484d'; return; }
@@ -2443,7 +2524,7 @@ function showSettings(){
   <div class="foot">Süre sadece oyun akarken işler; menüler ve animasyonlar sırasında saat durur. Bu yüzden bir maç seçtiğin süreden uzun sürer (Tecmo'daki gibi). Animasyonları Boşluk tuşuyla atlayabilirsin.</div><button class="btn" onclick="showTitle()">Geri</button></div>`;
 }
 function startMatch(){ const K=KAR(); SET.opp=kupaRakip(); if(K.rakipLvl==null) K.rakipLvl=K.lvl; saveSet();
-  SCREEN='match'; newMatch(SET.club,SET.opp,SET.hero||'Kaptan',false,{biz:K.lvl,rakip:K.rakipLvl}); ui.innerHTML=''; renderUI(); addEvent('Maç başladı'); }
+  SCREEN='match'; newMatch(SET.club,SET.opp,SET.hero||'Kaptan',false,{biz:K.lvl,rakip:K.rakipLvl}); M.mod='kupa'; ui.innerHTML=''; renderUI(); addEvent('Maç başladı'); }
 Object.assign(window,{audInit,audApplyVol,quickStart,showTitle,showClub,selClub,showOpp,showOpp2,selOpp,showLineups,showHelp,showSettings,startMatch,SET,saveSet});
 
 // ============================ [SES: 8-bit müzik + efekt + seyirci] ============================
@@ -2682,6 +2763,9 @@ function audTick(){
 let last=performance.now(), acc=0;
 function loop(now){ acc+=Math.min(100,now-last); last=now; while(acc>=1000/60){ update(); try{ audTick(); }catch(e){} acc-=1000/60; } draw(); requestAnimationFrame(loop); }
 sprInit(); showTitle(); requestAnimationFrame(loop);
+// menü yazıları oyun alanıyla aynı oranda büyüsün (tam ekranda da)
+function uiOlcek(){ const w=$('game').clientWidth||960; ui.style.fontSize=Math.max(11,w/960*15)+'px'; }
+if(window.ResizeObserver) new ResizeObserver(uiOlcek).observe($('game')); addEventListener('resize',uiOlcek); uiOlcek();
 // tam ekran: destekleyen tarayıcıda gerçek tam ekran (telefonda yatay kilit), desteklemeyende (iPhone) sayfayı kaplayan görünüm
 function tamEkran(){
   const el=$('game'), fs=document.fullscreenElement||document.webkitFullscreenElement;
