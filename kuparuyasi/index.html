@@ -614,8 +614,12 @@ function shotChance(p,special,kind){
   const gk=gkOf(1-p.team), k=gk.st.gk/100*sf(gk);                // kalecinin seviyesi
   const YAKIN_CARPAN={normal:1,volley:2,head:3,bicycle:4};     // kaleye yakınlığın vuruş türüne göre etkisi
   const yakin=clamp(1-d/320,0,1)*.25*YAKIN_CARPAN[kind]-Math.max(0,d-320)/600;   // yakından çok daha kolay, uzaktan zor
-  const g=pr(.5+(q-k)*1.4+yakin+K.g+spB);
-  return {p:pr((1-DIREK)*g),onT:1-DIREK,g,thr:[],d};
+  let g=pr(.5+(q-k)*1.4+yakin+K.g+spB);
+  // CEZA SAHASI: içeride şut normal değerlendirilir; çizgiden uzaklaştıkça şans hızla düşer, top kaleye ulaşamayabilir
+  const dx=Math.abs(gx-p.x), dy=Math.abs(p.y-FW/2), dis=Math.hypot(Math.max(0,dx-128),Math.max(0,dy-158));
+  const kutu=dis<=0, kisa=kutu?0:clamp(dis/160+(special?-.12:0),0,.98);
+  if(!kutu) g=g*Math.exp(-dis/45);
+  return {p:kutu?pr((1-DIREK)*g):clamp((1-DIREK)*g*(1-kisa),.001,.97),onT:1-DIREK,g,thr:[],d,dis,kutu,kisa};
 }
 // ============================ [AKSİYONLAR] ============================
 function spend(p,c){ p.stamina=Math.max(0,p.stamina-c); }
@@ -677,10 +681,12 @@ function doShot(p,special,pre,kind){
   if(pre&&pre.blocked) outcome={type:'blk',by:pre.by,t:.08};
   else{
     if(!outcome){
-      if(R()<DIREK) outcome={type:'post'};
+      if(c.kisa&&R()<c.kisa) outcome={type:'save',hold:true,kisa:true};   // top kaleye ulaşamadı, kaleci rahatça aldı
+      else if(R()<DIREK*(c.kutu?1:Math.exp(-c.dis/45))) outcome={type:'post'};
       else{ M.stats.onT[p.team]++;
         // isabetli şut: kaleci yumruklasın mı, kucaklasın mı?
         const G=gkChoices(gkOf(1-p.team),c.g,special,kind);
+        if(!c.kutu){ G.pPunch=Math.min(.995,Math.max(G.pPunch,1-c.g*1.1)); G.pCatch=Math.min(.99,Math.max(G.pCatch,1-c.g*1.3)); G.hold=Math.max(G.hold,.85); }   // uzaktan gelen zayıf şut: kaleci rahat
         if(p.team===1&&!M.auto){ M.menu={type:'gk',c:p,gk:gkOf(0),G,opts:G.opts,sel:0,shot:{special,kind,c}}; M.state='menu'; renderUI(); return; }
         outcome=gkResolve(G,gkAutoPick(G));
       }
@@ -964,8 +970,9 @@ function aiCarrierChoice(c,d){
   const useSp=c.sp&&c.stamina>=spCost(c)&&R()<.4;
   const sc=shotChance(c,false), ss=c.sp&&c.sp.t==='shot'&&useSp?shotChance(c,true):null;
   const opts=[];
-  if(ss) opts.push({k:'shot',special:true,s:ss.p*1.8});
-  else if(sc) opts.push({k:'shot',s:sc.p*1.7});
+  const uzak=sc&&!sc.kutu&&sc.dis>22&&R()>.04;   // ceza sahası çizgisinden uzaksa şutu düşünmez
+  if(ss&&!uzak) opts.push({k:'shot',special:true,s:ss.p*1.8});
+  else if(sc&&!uzak) opts.push({k:'shot',s:sc.p*1.7});
   const dp=drbP(c,d,c.sp&&c.sp.t==='drb'&&useSp);
   opts.push({k:'drb',special:c.sp&&c.sp.t==='drb'&&useSp,s:dp*.95+.05});
   const bp=bestPass(c,-120);
@@ -1048,8 +1055,9 @@ function aiDribble(p){
   // karar (her 18 karede)
   if((M.tick+p.id)%18===0){
     const sc=shotChance(p,false);
-    if(p.sp&&p.sp.t==='shot'&&p.stamina>=spCost(p)&&sc){ const s2=shotChance(p,true); if(s2&&s2.p>.32&&R()<.35){ doShot(p,true); return; } }
-    if(sc&&(sc.p>.13||sc.d<190)&&R()<.6){ doShot(p,false); return; }
+    const yakinda=sc&&(sc.kutu||(sc.dis<22&&R()<.35));   // ceza sahasında ya da çizginin dibinde
+    if(yakinda&&p.sp&&p.sp.t==='shot'&&p.stamina>=spCost(p)){ const s2=shotChance(p,true); if(s2&&s2.p>.32&&R()<.35){ doShot(p,true); return; } }
+    if(yakinda&&(sc.p>.13||sc.d<190)&&R()<.6){ doShot(p,false); return; }
     if(R()<.22){ const bp=bestPass(p,40); if(bp&&bp.ch.p>.72){ doPass(p,bp.r,bp.kind,false); return; } }
   }
 }
@@ -2033,7 +2041,7 @@ function drawShotCine(){
     // blok yapan savunmacı
     if(o.type==='blk'&&(u2>.35||inP3)){ const jy=inP3?Math.sin(Math.min(1,u3*1.5)*Math.PI)*40:0; drawRunner(ctx,VW/2+(tx-VW/2)*.3,y0+H+H*.35-jy,H*.9,o.by,0,false,-.1*toBall,false,0,{arms:'wide',legs:'wide',noShadow:true,mood:'shout'}); }
     // sonuç yazısı
-    if(inP3&&u3>.12){ const txt={goal:'GOOOL!',save:o.punch?'YUMRUKLADI!':(o.hold?'KALECİ KUCAKLADI!':(o.catchTry?'ELİNDEN SEKTİ!':'KALECİ ÇELDİ!')),wide:'DIŞARI!',post:'DİREK!',blk:'BLOK!'}[o.type];
+    if(inP3&&u3>.12){ const txt={goal:'GOOOL!',save:o.kisa?'KALEYE ULAŞMADI!':o.punch?'YUMRUKLADI!':(o.hold?'KALECİ KUCAKLADI!':(o.catchTry?'ELİNDEN SEKTİ!':'KALECİ ÇELDİ!')),wide:'DIŞARI!',post:'DİREK!',blk:'BLOK!'}[o.type];
       const col=o.type==='goal'?(f.team===0?'#ffe14a':'#ff6b6b'):(o.type==='save'||o.type==='blk'?(f.team===0?'#ff9b9b':'#7dff9a'):'#ffffff');
       bigText(txt,VW/2,y0+H*.14+Math.sin(t*.3)*3,Math.min(56,H*.14),col,o.type==='goal'?'#ff9a00':null);
       if(o.type==='save') { ctx.font='bold 17px Consolas,monospace'; ctx.textAlign='center'; ctx.lineWidth=4; ctx.strokeStyle='#000'; ctx.strokeText(`${K.name} (Kalecilik ${K.st.gk})`,VW/2,y0+H*.14+30); ctx.fillStyle='#fff'; ctx.fillText(`${K.name} (Kalecilik ${K.st.gk})`,VW/2,y0+H*.14+30); } }
