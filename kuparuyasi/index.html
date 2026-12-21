@@ -19,6 +19,23 @@ html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",
 #cv{position:absolute;inset:0;width:100%;height:100%;cursor:default}
 #tamekran{position:absolute;right:6px;bottom:6px;z-index:30;width:38px;height:38px;border:2px solid #f2f2f2;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:22px;line-height:30px;cursor:pointer;padding:0}
 #tamekran:hover{background:rgba(40,90,50,.85)}
+#dokun{display:none}
+body.dokunmatik #dokun{display:block}
+#dokun>*{position:absolute;z-index:25;touch-action:none;-webkit-user-select:none;user-select:none}
+#joy{left:2.5%;bottom:10%;width:17%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(0,0,0,.35));border:3px solid rgba(255,255,255,.55);box-shadow:0 0 0 3px rgba(0,0,0,.4)}
+#joyTop{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#bfc8c2);border:3px solid #000;box-shadow:0 3px 8px #000a}
+#aksBtn{right:4.5%;bottom:19%;width:13%;padding:0;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe68a,#e0a800);border:4px solid #000;box-shadow:0 0 0 3px #f2f2f2,0 6px 14px #000a;color:#000;font:900 .78em Consolas,monospace;letter-spacing:0}
+#aksBtn:active{transform:scale(.93)}
+#durBtn{left:1.2%;top:2%;width:5.5%;aspect-ratio:1;border-radius:10px;background:rgba(0,0,0,.6);border:2px solid #f2f2f2;color:#fff;font:900 .95em Consolas,monospace}
+#dokun .gizli{display:none}
+#game{touch-action:none}
+/* telefonda oyun bütün ekranı kaplasın; telefon dik tutulsa bile oyun yatay gösterilsin */
+body.dokunmatik{overflow:hidden;background:#000}
+body.dokunmatik #wrap>*:not(#game),body.dokunmatik .bw-home{display:none}
+.telGeri{display:none}
+body.dokunmatik .telGeri{display:inline-block}
+body.dokunmatik #game{position:fixed;left:50%;top:50%;margin:0;border:0;box-shadow:none;z-index:9999;width:min(100vw,150vh);width:min(100vw,150dvh);transform:translate(-50%,-50%)}
+body.dokunmatik.dikey #game{width:min(100vh,150vw);width:min(100dvh,150vw);transform:translate(-50%,-50%) rotate(90deg)}
 #game:fullscreen{width:min(100vw,150vh);height:auto;max-height:100vh;margin:auto;border:0;box-shadow:none}
 #game:-webkit-full-screen{width:min(100vw,150vh);height:auto;max-height:100vh;margin:auto;border:0;box-shadow:none}
 #game::backdrop{background:#000}
@@ -112,6 +129,7 @@ input.name{background:#000;color:#ffd23f;border:3px solid #f2f2f2;border-radius:
     <canvas id="cv" width="960" height="640"></canvas>
     <div id="ui"></div>
     <button id="tamekran" title="Tam ekran (F)" aria-label="Tam ekran">⛶</button>
+    <div id="dokun" aria-hidden="true"><div id="joy"><div id="joyTop"></div></div><button id="aksBtn">AKSİYON</button><button id="durBtn" aria-label="Duraklat">❚❚</button></div>
   </div>
   <div class="foot"><b>↑</b> ileri (rakip kaleye) · <b>↓</b> geri · <b>← →</b> yanlara (mini haritaya göre) · <b>Boşluk</b>: aksiyon menüsü (top sendeyken) · <b>1-9</b> veya fare: seçim · <b>V</b>: görünüm · <b>M</b>: sessiz · <b>− / +</b>: ses · <b>Esc</b>: geri / duraklat</div>
 </div>
@@ -1069,6 +1087,7 @@ function gkWithBall(p){
 
 // ============================ [GÜNCELLEME] ============================
 const KEYS={};
+const JOY={aktif:false,x:0,y:0};   // dokunmatik joystick (ekran yönünde: sağ +x, aşağı +y)
 function stepPlay(){
   M.tick=(M.tick||0)+1;
   const b=M.ball;
@@ -1086,9 +1105,11 @@ function stepPlay(){
   for(const p of M.all){
     if(p===C&&!M.auto&&p.stun<=0&&!(p.role==='KL'&&b.owner===p)){
       const kR=(KEYS.ArrowRight||KEYS.KeyD?1:0), kL=(KEYS.ArrowLeft||KEYS.KeyA?1:0), kD=(KEYS.ArrowDown||KEYS.KeyS?1:0), kU=(KEYS.ArrowUp||KEYS.KeyW?1:0);
-      let ix=kR-kL, iy=kD-kU;
-      if(SET.view==='tecmo'){ ix=kU-kD; iy=kR-kL; }
-      const l=Math.hypot(ix,iy)||1; const v=speedOf(p)*(b.owner===p?.95:1);
+      let kx=kR-kL, ky=kD-kU, guc=1;
+      if(JOY.aktif){ guc=Math.min(1,Math.hypot(JOY.x,JOY.y)); if(guc<.2){ kx=ky=0; } else { kx=JOY.x; ky=JOY.y; } }
+      let ix=kx, iy=ky;
+      if(SET.view==='tecmo'){ ix=-ky; iy=kx; }
+      const l=Math.hypot(ix,iy)||1; const v=speedOf(p)*(b.owner===p?.95:1)*(JOY.aktif?Math.max(.45,guc):1);
       p.vx+=(ix/l*v-p.vx)*.3; p.vy+=(iy/l*v-p.vy)*.3;
       if(M.freeze>0&&b.owner!==p){ p.vx=p.vy=0; }
     } else aiMove(p);
@@ -1288,7 +1309,7 @@ function sesAyar(k){
   if(M) flash(SET.sound===false?'🔇 Sessiz':`🔊 Ses: ${Math.round((SET.vol==null?.7:SET.vol)*10)}/10`);
 }
 cv.addEventListener('pointerdown',e=>{
-  const r=cv.getBoundingClientRect(), sx=(e.clientX-r.left)/r.width*VW, sy=(e.clientY-r.top)/r.height*VH;
+  const {x:sx,y:sy}=oyunKoord(e.clientX,e.clientY);
   for(const b of SNDBTN){ if(sx>=b.x&&sx<=b.x+b.w&&sy>=b.y&&sy<=b.y+b.h){ SNDCLICK=true; sesAyar(b.k); e.preventDefault(); return; } }
 });
 function drawHUD(){
@@ -2419,7 +2440,7 @@ window.addEventListener('blur',()=>{ for(const k in KEYS) KEYS[k]=false; });
 cv.addEventListener('mousedown',e=>{
   if(SNDCLICK){ SNDCLICK=false; return; }
   if(!M||M.state!=='menu'||!M.menu||M.menu.type!=='pass') { if(M&&M.state==='cut') M.cut.t=Math.max(M.cut.t,M.cut.dur-1); if(M&&M.state==='shotcine') M.sc.t=Math.max(M.sc.t,M.sc.p2+50); if(M&&M.state==='cine') M.cine.t=M.cine.dur-1; return; }
-  const r=cv.getBoundingClientRect(), sx=(e.clientX-r.left)/r.width*VW, sy=(e.clientY-r.top)/r.height*VH;
+  const {x:sx,y:sy}=oyunKoord(e.clientX,e.clientY);
   let best=-1,bd=40;
   M.menu.mates.forEach((m,i)=>{ let s; if(SET.view==='tecmo'){ s=mm(m.r.x,m.r.y); const d=Math.hypot(s.x-sx,s.y-sy); if(d<14&&d<bd){bd=d;best=i;} return; } if(sy>BOT){ const mw=230,mh=mw*FW/FL; s={x:10+m.r.x*mw/FL,y:BOT+8+m.r.y*mh/FW}; const d=Math.hypot(s.x-sx,s.y-sy); if(d<12&&d<bd){bd=d;best=i;} } else { s=W2S(m.r.x,m.r.y); const d=Math.hypot(s.x-sx,s.y-15-sy); if(d<bd){bd=d;best=i;} } });
   if(best>=0) choosePass(best);
@@ -2451,6 +2472,7 @@ function showTitle(){
   <div class="tag" style="margin-bottom:.8em">Sahaya çık, karşılaş, seç, kazan</div>
   ${SET.hero&&SET.kar?`<button class="btn" onclick="showLig()">Süper Lig Kariyeri ▶</button><button class="btn sec" onclick="showTablo()">Puan Durumu</button><button class="btn sec" onclick="showKupaYolu()">Kupa Yolu</button><button class="btn sec" onclick="yeniKariyer()">Yeni Kariyer</button>`:`<button class="btn" onclick="showClub()">Yeni Kariyer — Süper Lig</button>`}
   <button class="btn sec" onclick="showHelp()">Nasıl Oynanır</button>
+  <a class="btn sec telGeri" href="../" style="text-decoration:none">← beratworld</a>
   <button class="btn sec" onclick="showSettings()">Ayarlar</button>
   <div class="foot">1. aşama: oynanabilir maç motoru. Kariyer, lig, gelişim ve Avrupa sonraki aşamalarda gelecek.<br>Kulüp isimleri ve renkleri hayran yapımı bu oyunda referans amaçlıdır; futbolcular kurgusaldır.</div></div>`;
 }
@@ -2771,6 +2793,31 @@ function audTick(){
 let last=performance.now(), acc=0;
 function loop(now){ acc+=Math.min(100,now-last); last=now; while(acc>=1000/60){ update(); try{ audTick(); }catch(e){} acc-=1000/60; } draw(); requestAnimationFrame(loop); }
 sprInit(); showTitle(); requestAnimationFrame(loop);
+// ===== TELEFON: dokunmatik algıla, her zaman yatay göster, joystick + aksiyon butonu =====
+function oyunKoord(cx,cy){ const r=cv.getBoundingClientRect();
+  if(document.body.classList.contains('dikey')) return {x:(cy-r.top)/r.height*VW, y:(r.right-cx)/r.width*VH};   // 90° döndürülmüş ekran
+  return {x:(cx-r.left)/r.width*VW, y:(cy-r.top)/r.height*VH}; }
+const DOKUNMATIK=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||('ontouchstart' in window&&navigator.maxTouchPoints>0&&!(window.matchMedia&&matchMedia('(pointer:fine)').matches));
+function yonAyar(){ const b=document.body; b.classList.toggle('dokunmatik',DOKUNMATIK); b.classList.toggle('dikey',DOKUNMATIK&&innerHeight>innerWidth); if(typeof uiOlcek==='function') uiOlcek(); }
+yonAyar(); addEventListener('resize',yonAyar); addEventListener('orientationchange',()=>setTimeout(yonAyar,120));
+(function(){
+  const joy=$('joy'), top=$('joyTop'), aks=$('aksBtn'), dur=$('durBtn'); let tid=null;
+  const merkez=()=>{ const g=$('game'), k=VW/g.clientWidth; return {x:(joy.offsetLeft+joy.offsetWidth/2)*k, y:(joy.offsetTop+joy.offsetHeight/2)*k, r:joy.offsetWidth/2*k}; };
+  const tasi=(cx,cy)=>{ const m=merkez(), q=oyunKoord(cx,cy); let dx=(q.x-m.x)/m.r, dy=(q.y-m.y)/m.r; const l=Math.hypot(dx,dy); if(l>1){ dx/=l; dy/=l; }
+    JOY.x=dx; JOY.y=dy; JOY.aktif=true; const px=joy.offsetWidth*.3; top.style.transform=`translate(${dx*px}px,${dy*px}px)`; };
+  const birak=()=>{ tid=null; JOY.aktif=false; JOY.x=JOY.y=0; top.style.transform=''; };
+  joy.addEventListener('touchstart',e=>{ e.preventDefault(); const t=e.changedTouches[0]; tid=t.identifier; tasi(t.clientX,t.clientY); },{passive:false});
+  joy.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===tid) tasi(t.clientX,t.clientY); },{passive:false});
+  for(const ev of ['touchend','touchcancel']) joy.addEventListener(ev,e=>{ for(const t of e.changedTouches) if(t.identifier===tid) birak(); });
+  const tus=code=>{ document.dispatchEvent(new KeyboardEvent('keydown',{code,key:code===' '?' ':code})); setTimeout(()=>document.dispatchEvent(new KeyboardEvent('keyup',{code})),60); };
+  aks.addEventListener('touchstart',e=>{ e.preventDefault(); e.stopPropagation(); tus('Space'); },{passive:false});
+  aks.addEventListener('click',e=>{ e.stopPropagation(); tus('Space'); });
+  dur.addEventListener('touchstart',e=>{ e.preventDefault(); e.stopPropagation(); if(M&&M.state==='play') tus('Escape'); },{passive:false});
+  // butonlar sadece maç akarken görünsün
+  setInterval(()=>{ if(!DOKUNMATIK) return; const mac=SCREEN==='match'&&M, oyun=mac&&M.state==='play', sin=mac&&(M.state==='cine'||M.state==='shotcine'||M.state==='cut'||M.state==='goal');
+    joy.classList.toggle('gizli',!oyun); dur.classList.toggle('gizli',!oyun); aks.classList.toggle('gizli',!(oyun||sin)); aks.textContent=sin?'ATLA':'AKSİYON';
+    if(!oyun&&JOY.aktif) birak(); },120);
+})();
 // menü yazıları oyun alanıyla aynı oranda büyüsün (tam ekranda da)
 function uiOlcek(){ const w=$('game').clientWidth||960; ui.style.fontSize=Math.max(11,w/960*15)+'px'; }
 if(window.ResizeObserver) new ResizeObserver(uiOlcek).observe($('game')); addEventListener('resize',uiOlcek); uiOlcek();
