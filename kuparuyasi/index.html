@@ -177,9 +177,22 @@ const HERO_SP=[
 ];
 const heroSpListe=(club,mac)=>HERO_SP.filter(x=>mac>=x.mac).map(x=>({t:'shot',n:x.n||CLUBS[club].hs,g:x.g,cost:x.cost}));
 const spCost=p=>p.sp&&p.sp.cost?p.sp.cost:(p.sp&&p.sp.t==='shot'?40:COST.sp);
-// her oyuncunun seviyesi (1-20): kalecide kalecilik, diğerlerinde en iyi 5 stat
+// SEVİYE → GÜÇ: herkes aynı tablodan güç alır (ana karakterin gelişimiyle aynı eğim) → aynı seviye = aynı güç
+const GUC=L=>53+1.5*(L-1);        // saha oyuncusu: en iyi 5 statın ortalaması
+const KGUC=L=>57+1.6*(L-1);       // kaleci: kalecilik
+function dogalGuc(s,role){ if(role==='KL') return s[9]; const v=[s[0],s[1],s[2],s[3],s[4],s[6],s[7],s[8]].sort((a,b)=>b-a).slice(0,5); return v.reduce((a,b)=>a+b,0)/5; }
+// kadrodaki statları istenen seviyeye taşı; oyuncunun karakteri (güçlü/zayıf yanları) korunur
+function seviyeStat(s,role,L){ const d=(role==='KL'?KGUC(L):GUC(L))-dogalGuc(s,role);
+  return s.map((v,i)=>i===9?(role==='KL'?clamp(Math.round(v+d),20,95):v):clamp(Math.round(v+(role==='KL'?d*.5:d)),15,95)); }
+// takım içinde yıldızlar biraz üstte, yedek tipler biraz altta (±2), ortalama takım seviyesinde kalır
+function seviyeOfset(club){ const R_=ROSTERS[club], saha=R_.filter(r=>r[2]!=='KL'), ort=saha.reduce((a,r)=>a+dogalGuc(r[3],r[2]),0)/saha.length;
+  return R_.map(r=>r[2]==='KL'?0:clamp(Math.round((dogalGuc(r[3],r[2])-ort)/3),-2,2)); }
+const TURLAR=['1. Tur','2. Tur','Çeyrek Final','Yarı Final','Final'];
+function kupaRakip(){ const K=KAR(), others=Object.keys(CLUBS).filter(k=>k!==SET.club); return others[((K.asama||0)+(K.sezon||1))%others.length]; }
+// her oyuncunun seviyesi (1-20)
 function seviye(p){
   if(p.isHero) return KAR().lvl;
+  if(p.lvl) return p.lvl;
   const s=p.st; if(p.role==='KL') return clamp(Math.round((s.gk-45)/2.2)+1,1,20);
   const v=[s.sg,s.si,s.pas,s.drb,s.hiz,s.def,s.fiz,s.tek].sort((a,b)=>b-a).slice(0,5);
   return clamp(Math.round((v.reduce((a,b)=>a+b,0)/5-45)/2.2)+1,1,20);
@@ -196,14 +209,14 @@ const DIFF={kolay:{n:'Kolay',spd:.68},normal:{n:'Normal',spd:.78},zor:{n:'Zor',s
 try{ Object.assign(SET,JSON.parse(localStorage.getItem(SET_KEY)||'{}')); }catch(e){}
 SET.len=2; // her yarı 2 gerçek dakika (sabit)
 // kariyer: ana karakterin seviyesi, tecrübesi ve oynadığı maç sayısı
-const KAR=()=>{ if(!SET.kar) SET.kar={lvl:1,xp:0,mac:0,gol:0}; return SET.kar; };
+const KAR=()=>{ if(!SET.kar) SET.kar={lvl:1,xp:0,mac:0,gol:0,asama:0,sezon:1,rakipLvl:null,kupa:0}; return SET.kar; };
 const saveSet=()=>{ try{ localStorage.setItem(SET_KEY,JSON.stringify(SET)); }catch(e){} };
 
 // ============================ [MAÇ KURULUMU] ============================
 let M=null, UID=1;
-function mkPlayer(team,i,row,club,isHero,heroName){
+function mkPlayer(team,i,row,club,isHero,heroName,L){
   let [num,name,role,s,sp]=row;
-  const st=isHero?heroStats(KAR().lvl):s;
+  const st=isHero?heroStats(KAR().lvl):(L?seviyeStat(s,role,L):s);
   const o={sg:st[0],si:st[1],pas:st[2],drb:st[3],hiz:st[4],day:st[5],def:st[6],fiz:st[7],tek:st[8],gk:st[9]};
   const sps=isHero?heroSpListe(club,KAR().mac):null;
   if(!isHero) sp=null;   // özel yetenek yalnızca ana karakterde; diğer herkes standart oynar
@@ -211,15 +224,16 @@ function mkPlayer(team,i,row,club,isHero,heroName){
     isHero,club,x:0,y:0,vx:0,vy:0,face:team===0?1:-1,anim:0,stun:0,protect:0,runTo:null,
     maxSt:60+o.day*.6,stamina:0,skin:pick(SKIN),hair:pick(HAIR),
     ms:{goals:0,shots:0,passes:0,passOk:0,drb:0,drbOk:0,tkl:0,tklOk:0}};
-  p.stamina=p.maxSt; return p;
+  p.lvl=isHero?KAR().lvl:(L||0); p.stamina=p.maxSt; return p;
 }
-function newMatch(club,opp,heroName,auto){
+function newMatch(club,opp,heroName,auto,lv){
   UID=1;
-  const teams=[club,opp].map((c,t)=>ROSTERS[c].map((row,i)=>mkPlayer(t,i,row,c,t===0&&i===10,heroName)));
+  lv=lv||{biz:KAR().lvl,rakip:KAR().lvl};
+  const teams=[club,opp].map((c,t)=>{ const of=seviyeOfset(c), base=t===0?lv.biz:lv.rakip; return ROSTERS[c].map((row,i)=>mkPlayer(t,i,row,c,t===0&&i===10,heroName,clamp(base+of[i],1,HERO_MAX_LVL))); });
   M={clubs:[club,opp],teams,all:teams[0].concat(teams[1]),ball:{x:FL/2,y:FW/2,z:0,vx:0,vy:0,owner:null,flight:null},
      state:'play',half:1,clock:0,score:[0,0],ctrl:null,cool:{},lastTouch:0,freeze:0,timer:0,
      menu:null,cut:null,cam:{x:FL/2,y:FW/2},events:[],auto:!!auto,gkWait:0,poss:[0,0],
-     stats:{shots:[0,0],onT:[0,0],passes:[0,0],passOk:[0,0],tkl:[0,0]},kickTeam:0,keysHeld:{}};
+     stats:{shots:[0,0],onT:[0,0],passes:[0,0],passOk:[0,0],tkl:[0,0]},kickTeam:0,keysHeld:{},lv};
   yuzAta();
   kickoff(0); hakemDuduk('MAÇ BAŞLIYOR');
 }
@@ -439,16 +453,18 @@ function kariyerIsle(){
   if(M.auto||M.kariyerSonuc) return;
   const K=KAR(), h=M.teams[0][10], ms=h.ms;
   const sonuc=M.score[0]>M.score[1]?'g':M.score[0]<M.score[1]?'m':'b';
-  const parca=[['Maç',30],[sonuc==='g'?'Galibiyet':sonuc==='b'?'Beraberlik':'Mağlubiyet',sonuc==='g'?40:sonuc==='b'?15:5],
+  const parca=[['Maç',50],[sonuc==='g'?'Galibiyet':sonuc==='b'?'Beraberlik':'Mağlubiyet',sonuc==='g'?40:sonuc==='b'?25:15],
     ['Gol ×'+ms.goals,ms.goals*30],['Şut ×'+ms.shots,ms.shots*3],['İsabetli pas ×'+ms.passOk,ms.passOk],['Başarılı çalım ×'+ms.drbOk,ms.drbOk*4]].filter(x=>x[1]>0);
   const kazanc=parca.reduce((a,x)=>a+x[1],0);
   const eskiLvl=K.lvl, eskiSp=heroSpListe(M.clubs[0],K.mac).length;
   K.xp+=kazanc; K.mac++; K.gol+=ms.goals;
   while(K.lvl<HERO_MAX_LVL&&K.xp>=xpGerek(K.lvl)){ K.xp-=xpGerek(K.lvl); K.lvl++; }
   if(K.lvl>=HERO_MAX_LVL) K.xp=0;
+  const tur=K.asama||0, kazandi=sonuc==='g'; let kupa=false;
+  if(kazandi){ K.asama=tur+1; K.rakipLvl=null; if(K.asama>=TURLAR.length){ K.kupa=(K.kupa||0)+1; K.sezon=(K.sezon||1)+1; K.asama=0; kupa=true; } }
   const yeniSp=heroSpListe(M.clubs[0],K.mac); saveSet();
   M.kariyerSonuc={parca,kazanc,eskiLvl,lvl:K.lvl,yeniSp:yeniSp.length>eskiSp?yeniSp[yeniSp.length-1]:null,
-    eskiSt:heroStats(eskiLvl),yeniSt:heroStats(K.lvl)};
+    eskiSt:heroStats(eskiLvl),yeniSt:heroStats(K.lvl),tur:{kazandi,eski:tur,kupa,rakipLvl:M.lv?M.lv.rakip:K.lvl}};
 }
 function sonrakiSpYazi(){ const K=KAR(), x=HERO_SP.find(x=>x.mac>K.mac); return x?`${x.mac-K.mac} maç sonra yeni özel şut`:'Bütün özel şutlar açıldı'; }
 function kariyerHTML(){
@@ -460,7 +476,12 @@ function kariyerHTML(){
     h+=`<div style="color:#ffe14a;font-weight:bold;margin-top:.4em">SEVİYE ATLADIN! Seviye ${r.eskiLvl} → ${r.lvl}</div><small>${ad.map((n,i)=>r.yeniSt[i]>r.eskiSt[i]?`${n} ${r.eskiSt[i]}→${r.yeniSt[i]}`:'').filter(Boolean).join(' · ')}</small>`;
   }
   if(r.yeniSp) h+=`<div style="color:#ff9f43;font-weight:bold;margin-top:.4em">YENİ ÖZEL ŞUT: ★ ${esc(r.yeniSp.n)}</div><small>${r.yeniSp.cost} kondisyon harcar.</small>`;
-  h+=`<div style="margin-top:.4em"><small>Seviye ${K.lvl}${K.lvl<HERO_MAX_LVL?` · sonraki seviyeye ${xpGerek(K.lvl)-K.xp} tecrübe`:' (en üst seviye)'} · ${K.mac} maç · ${sonrakiSpYazi()}</small></div></div>`;
+  h+=`<div style="margin-top:.4em"><small>Takım seviyesi ${K.lvl}${K.lvl<HERO_MAX_LVL?` · sonraki seviyeye ${xpGerek(K.lvl)-K.xp} tecrübe`:' (en üst seviye)'} · ${K.mac} maç · ${sonrakiSpYazi()}</small></div>`;
+  const T=r.tur;
+  if(T){ if(T.kupa) h+=`<div style="color:#ffe14a;font-weight:bold;margin-top:.5em;font-size:1.15em">🏆 KUPAYI KAZANDIN! ${K.sezon}. sezon başlıyor.</div>`;
+    else if(T.kazandi) h+=`<div style="color:#7dff9a;font-weight:bold;margin-top:.5em">TUR ATLADIN! Sıradaki: ${TURLAR[K.asama]} — ${esc(CLUBS[kupaRakip()].n)}</div>`;
+    else h+=`<div style="color:#ff9b9b;font-weight:bold;margin-top:.5em">${TURLAR[K.asama||0]} geçilemedi. Aynı rakiple tekrar oynayacaksın.</div><small>Rakip Sv.${T.rakipLvl}'de kalıyor · senin takımın artık Sv.${K.lvl}</small>`; }
+  h+=`</div>`;
   return h;
 }
 function goal(team,scorer){
@@ -1972,7 +1993,7 @@ function renderUI(){
   } else if(M.state==='full'){
     const r=M.score[0]>M.score[1]?'KAZANDIN!':(M.score[0]<M.score[1]?'KAYBETTİN':'BERABERE');
     h=`<div class="screen result" style="background:rgba(4,8,6,.9)"><h2>MAÇ SONU — ${r}</h2><div style="font-size:2.2em" class="mono">${esc(CLUBS[M.clubs[0]].n)} ${M.score[0]} - ${M.score[1]} ${esc(CLUBS[M.clubs[1]].n)}</div>${statsHTML(true)}${kariyerHTML()}
-    <div class="row"><button class="btn" onclick="rematch()">Rövanş</button><button class="btn sec" onclick="showTitle()">Ana menü</button></div></div>`;
+    <div class="row"><button class="btn" onclick="startMatch()">${M.kariyerSonuc&&M.kariyerSonuc.tur&&M.kariyerSonuc.tur.kazandi?'Sonraki maç ▶':'Tekrar dene ▶'}</button><button class="btn sec" onclick="showKupaYolu()">Kupa yolu</button><button class="btn sec" onclick="showTitle()">Ana menü</button></div></div>`;
   } else if(M.state==='pause'){
     h=`<div class="screen" style="background:rgba(4,8,6,.85)"><h2>DURAKLATILDI</h2><button class="btn" onclick="resume()">Devam et</button><button class="btn sec" onclick="showHelp(true)">Nasıl oynanır</button><button class="btn sec" onclick="showTitle()">Maçı bırak</button></div>`;
   }
@@ -2051,20 +2072,33 @@ function showTitle(){
   SCREEN='title'; M=null;
   ui.innerHTML=`<div class="screen"><div class="tag">Türk futbolu · futbol RPG</div><h1>KUPA RÜYASI</h1>
   <div class="tag" style="margin-bottom:.8em">Sahaya çık, karşılaş, seç, kazan</div>
-  <button class="btn" onclick="showClub()">Yeni Oyun — Derbi Maçı</button>
-  <button class="btn sec" disabled>Oyuna Devam Et<span class="soon">2. aşama</span></button>
+  ${SET.hero&&SET.kar?`<button class="btn" onclick="showKupaYolu()">Kupa Yolu'na Devam ▶</button><button class="btn sec" onclick="yeniKariyer()">Yeni Kariyer</button>`:`<button class="btn" onclick="showClub()">Yeni Kariyer — Kupa Yolu</button>`}
   <button class="btn sec" disabled>Lig Tablosu · Kadro · İstatistik<span class="soon">2-3. aşama</span></button>
   <button class="btn sec" onclick="showHelp()">Nasıl Oynanır</button>
   <button class="btn sec" onclick="showSettings()">Ayarlar</button>
   <div class="foot">1. aşama: oynanabilir maç motoru. Kariyer, lig, gelişim ve Avrupa sonraki aşamalarda gelecek.<br>Kulüp isimleri ve renkleri hayran yapımı bu oyunda referans amaçlıdır; futbolcular kurgusaldır.</div></div>`;
 }
+function yeniKariyer(){ if(SET.kar&&!confirm('Yeni kariyer başlasın mı? Karakterinin seviyesi ve kupa yolu sıfırlanır.')) return; SET.kar=null; saveSet(); showClub(); }
+function showKupaYolu(){
+  SCREEN='title'; M=null; const K=KAR(), rk=kupaRakip(), rl=K.rakipLvl==null?K.lvl:K.rakipLvl, tur=K.asama||0;
+  ui.innerHTML=`<div class="screen"><h2>KUPA YOLU — ${K.sezon||1}. SEZON</h2>
+  <div class="row mono" style="gap:.4em">${TURLAR.map((t,i)=>`<div style="padding:.35em .6em;border:3px solid ${i===tur?'#ffd23f':(i<tur?'#4fd06a':'#3a4a40')};background:#000;color:${i===tur?'#ffd23f':(i<tur?'#7dff9a':'#8a9a90')};font-weight:bold">${i<tur?'✓ ':''}${t}</div>`).join('')}</div>
+  <div class="clubs"><div class="club sel"><div data-j="${SET.club}"></div><b>${esc(CLUBS[SET.club].n)}</b><small>Takım seviyesi ${K.lvl}</small></div>
+  <div style="align-self:center;font:900 2.2em Consolas,monospace;color:#ffd23f">VS</div>
+  <div class="club"><div data-j="${rk}"></div><b>${esc(CLUBS[rk].n)}</b><small>Seviye ${rl}${K.rakipLvl!=null&&K.lvl>rl?' (sen daha güçlüsün)':''}</small></div></div>
+  <div class="mono" style="text-align:center">${esc(SET.hero||'Kaptan')} · ${K.mac} maç · ${K.gol} gol${K.kupa?` · 🏆 ×${K.kupa}`:''} · ${sonrakiSpYazi()}</div>
+  <div class="row"><button class="btn sec" onclick="showTitle()">Ana menü</button><button class="btn" onclick="startMatch()">${TURLAR[tur]} maçına çık ▶</button></div>
+  <div class="foot">Kazanırsan bir sonraki tura geçersin. Kazanamazsan aynı rakiple tekrar oynarsın; rakip aynı seviyede kalır, senin takımın her maçta tecrübe kazanıp güçlenir.</div></div>`;
+  for(const k of [SET.club,rk]) document.querySelector(`[data-j="${k}"]`).appendChild(jerseyCanvas(k));
+}
+window.showKupaYolu=showKupaYolu; window.yeniKariyer=yeniKariyer;
 function showClub(){
   SCREEN='club';
   ui.innerHTML=`<div class="screen"><h2>TAKIMINI SEÇ</h2><div class="clubs" id="clubs">${Object.entries(CLUBS).map(([k,c])=>`<div class="club ${SET.club===k?'sel':''}" data-k="${k}" onclick="selClub('${k}')"><div data-j="${k}"></div><b>${c.n}</b><small>5. maçta özel şut: ★ ${c.hs}</small></div>`).join('')}</div>
   <div class="mono" style="text-align:center;margin:.3em 0">Karakterin: <b>Seviye ${KAR().lvl}</b> · ${KAR().mac} maç · ${KAR().gol} gol · ${sonrakiSpYazi()}${KAR().mac>=5?' · Açılan: '+heroSpListe(SET.club,KAR().mac).map(x=>'★ '+esc(x.n)).join(', '):''}</div>
   <div class="row"><input class="name" id="hname" maxlength="16" placeholder="Karakterinin adı" value="${esc(SET.hero||'')}"></div>
   <div class="row"><button class="btn sec" onclick="showTitle()">Geri</button><button class="btn" onclick="quickStart()">Maça çık ▶</button></div>
-  <div class="foot">Karakterin takımın 10 numaralı forveti olur. Sıradan bir genç olarak başlar; maç oynadıkça tecrübe kazanır, seviye atlar ve her 5 maçta yeni bir özel şut öğrenir. Rakip, diğer iki kulüpten biri olarak rastgele seçilir.</div></div>`;
+  <div class="foot">Karakterin takımın 10 numaralı forveti olur. Takımınla birlikte 1. seviyeden başlarsın; maç oynadıkça hepiniz tecrübe kazanıp güçlenirsiniz, karakterin her 5 maçta yeni bir özel şut öğrenir. Kupa yolunda rakipler her zaman senin seviyene göre kurulur.</div></div>`;
   for(const k of Object.keys(CLUBS)) document.querySelector(`[data-j="${k}"]`).appendChild(jerseyCanvas(k));
 }
 function selClub(k){ SET.club=k; if(SET.opp===k) SET.opp=Object.keys(CLUBS).find(x=>x!==k); document.querySelectorAll('.club').forEach(e=>e.classList.toggle('sel',e.dataset.k===k)); }
@@ -2118,7 +2152,8 @@ function showSettings(){
   <div class="row"><span class="mono">Zorluk (rakip hızı):</span><div class="seg">${Object.entries(DIFF).map(([k,d])=>`<button class="${SET.diff===k?'on':''}" onclick="SET.diff='${k}';saveSet();showSettings()">${d.n}</button>`).join('')}</div></div>
   <div class="foot">Süre sadece oyun akarken işler; menüler ve animasyonlar sırasında saat durur. Bu yüzden bir maç seçtiğin süreden uzun sürer (Tecmo'daki gibi). Animasyonları Boşluk tuşuyla atlayabilirsin.</div><button class="btn" onclick="showTitle()">Geri</button></div>`;
 }
-function startMatch(){ SCREEN='match'; newMatch(SET.club,SET.opp,SET.hero||'Kaptan',false); ui.innerHTML=''; renderUI(); addEvent('Maç başladı'); }
+function startMatch(){ const K=KAR(); SET.opp=kupaRakip(); if(K.rakipLvl==null) K.rakipLvl=K.lvl; saveSet();
+  SCREEN='match'; newMatch(SET.club,SET.opp,SET.hero||'Kaptan',false,{biz:K.lvl,rakip:K.rakipLvl}); ui.innerHTML=''; renderUI(); addEvent('Maç başladı'); }
 Object.assign(window,{audInit,audApplyVol,quickStart,showTitle,showClub,selClub,showOpp,showOpp2,selOpp,showLineups,showHelp,showSettings,startMatch,SET,saveSet});
 
 // ============================ [SES: 8-bit müzik + efekt + seyirci] ============================
