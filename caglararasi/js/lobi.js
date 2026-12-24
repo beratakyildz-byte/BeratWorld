@@ -93,7 +93,7 @@ export function lobiCiz() {
   secim($('secMod'), [['tek', 'Herkes Tek'], ['takim', "2'ye 2 Takım"]], oda.mod, (m) => O.odaAyarla({ mod: m, sinir: m === 'takim' ? 30 : 20 }), !kurucu);
   const hk = $('secHarita');
   const haritalar = [['rastgele', 'Rastgele', 'Her maçta başka harita', '#6b7a8c'], ...Object.values(O.HARITALAR).map(h => [h.id, h.ad, h.ozet, h.renk])];
-  hk.innerHTML = haritalar.map(([id, ad, ozet, renk]) => `<button class="haritaKart${oda.harita === id ? ' secili' : ''}" data-id="${id}" ${kurucu ? '' : 'disabled'} style="--r:${renk}"><b>${kacis(ad)}</b><small>${kacis(ozet)}</small></button>`).join('');
+  hk.innerHTML = haritalar.map(([id, ad, ozet, renk]) => `<button class="haritaKart${oda.harita === id ? ' secili' : ''}${id === 'rastgele' ? ' rastgele' : ''}" data-id="${id}" ${kurucu ? '' : 'disabled'} style="--r:${renk}${id !== 'rastgele' ? `;--g:url('onizleme/${id}.jpg')` : ''}"><b>${kacis(ad)}</b><small>${kacis(ozet)}</small></button>`).join('');
   hk.querySelectorAll('button').forEach(b => b.onclick = () => O.odaAyarla({ harita: b.dataset.id }));
   // paketler ve dönemler
   secim($('secPaket'), PAKETLER.map(p => [p.id, p.ad]), oda.paket, (id) => { const a = paketAyari(id); O.odaAyarla({ ...a, paket: id }); }, !kurucu);

@@ -120,6 +120,23 @@ export const doku = {
       g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + w * 0.3, y - 6, x + w * 0.7, y + 6, x + w, y); g.stroke();
     }
   }),
+  kaya: (renk = '#7c8590') => tuvalDoku(`kaya${renk}`, 512, (g, S, r) => {
+    g.fillStyle = renk; g.fillRect(0, 0, S, S); gurultu(g, S, r, 34, 2);
+    for (let k = 0; k < 40; k++) { g.strokeStyle = `rgba(20,24,30,${0.12 + r() * 0.2})`; g.lineWidth = 1 + r() * 2; let x = r() * S, y = r() * S; g.beginPath(); g.moveTo(x, y); for (let t = 0; t < 5; t++) { x += (r() - 0.5) * 70; y += (r() - 0.3) * 50; g.lineTo(x, y); } g.stroke(); }
+    for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(255,255,255,${0.04 + r() * 0.06})`; g.beginPath(); g.ellipse(r() * S, r() * S, 10 + r() * 40, 5 + r() * 15, r() * 3, 0, 6.3); g.fill(); }
+  }),
+  cim: (renk = '#5f9a3a') => tuvalDoku(`cim${renk}`, 512, (g, S, r) => {
+    g.fillStyle = renk; g.fillRect(0, 0, S, S); gurultu(g, S, r, 26, 2);
+    for (let k = 0; k < 5000; k++) { const c = new THREE.Color(renk).offsetHSL((r() - 0.5) * 0.05, 0, (r() - 0.5) * 0.25); g.strokeStyle = '#' + c.getHexString(); g.lineWidth = 1; const x = r() * S, y = r() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 3 - r() * 5); g.stroke(); }
+  }),
+  dalga: () => tuvalDoku('dalga', 512, (g, S, r) => {
+    g.fillStyle = '#7fd9ef'; g.fillRect(0, 0, S, S);
+    for (let k = 0; k < 160; k++) {
+      g.strokeStyle = `rgba(255,255,255,${0.12 + r() * 0.3})`; g.lineWidth = 1.5 + r() * 2.5;
+      const x = r() * S, y = r() * S, w = 18 + r() * 50;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w * 0.5, y - 8 - r() * 6, x + w, y + (r() - 0.5) * 6); g.stroke();
+    }
+  }),
   yazi: (yazi, renk = '#ffd23f', zemin = 'rgba(0,0,0,0)', boyut = 512) => tuvalDoku(`yazi${yazi}${renk}${zemin}`, boyut, (g, S) => {
     g.fillStyle = zemin; g.fillRect(0, 0, S, S);
     g.fillStyle = renk; g.font = `700 ${S * 0.62}px Oswald, Arial Narrow, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -235,6 +252,90 @@ export function sandik(Y, x0, y0, z0, x1, y1, z1, tur = 'ahsap') {
   for (const [a, b] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) Y.kutu(kenar, a - k, y0, b - k, a + k, y1, b + k);
   Y.kutu(kenar, x0 - k, y1 - e, z0 - k, x1 + k, y1 + k, z0 + k); Y.kutu(kenar, x0 - k, y1 - e, z1 - k, x1 + k, y1 + k, z1 + k);
   Y.kutu(kenar, x0 - k, y1 - e, z0 - k, x0 + k, y1 + k, z1 + k); Y.kutu(kenar, x1 - k, y1 - e, z0 - k, x1 + k, y1 + k, z1 + k);
+}
+
+// Düzensiz kaya (rastgele itilmiş köşeli küre)
+export function kaya(Y, mal, x, y, z, sx, sy, sz, tohum = 1, ry = 0) {
+  const r = rng(tohum * 7919 + 13);
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const harita = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3);
+    if (!harita.has(k)) harita.set(k, 0.78 + r() * 0.38);
+    const f = harita.get(k);
+    p.setXYZ(i, p.getX(i) * f, Math.max(-0.35, p.getY(i)) * f, p.getZ(i) * f);
+  }
+  g.computeVertexNormals();
+  Y.ekle(mal, donustur(g.toNonIndexed ? g : g, { p: [x, y, z], r: [0, ry, 0], s: [sx, sy, sz] }));
+}
+// Karlı çam ağacı
+export function camAgaci(Y, x, z, h = 6, tohum = 1, karli = true) {
+  const r = rng(tohum * 31 + 7);
+  const govde = Y.mal('camGovde', () => new THREE.MeshStandardMaterial({ map: doku.ahsap('#5a3d26', 8), roughness: 0.95 }));
+  const yaprak = Y.renk('#2f5a3e');
+  const kar = Y.mal('karYumusak', () => new THREE.MeshStandardMaterial({ color: '#f4f8fb', roughness: 0.85 }));
+  Y.silindir(govde, x, h * 0.18, z, 0.14 * h / 6, 0.22 * h / 6, h * 0.36, 8);
+  const kat = 4;
+  for (let i = 0; i < kat; i++) {
+    const t = i / kat, rad = (1.6 - t * 1.15) * h / 6 * (0.9 + r() * 0.2), y0 = h * (0.22 + t * 0.62), hh = h * 0.34;
+    const ry = r() * 6;
+    Y.ekle(yaprak, donustur(new THREE.ConeGeometry(rad, hh, 9), { p: [x, y0 + hh / 2, z], r: [0, ry, 0] }));
+    if (karli) Y.ekle(kar, donustur(new THREE.ConeGeometry(rad * 0.72, hh * 0.42, 9), { p: [x, y0 + hh * 0.79, z], r: [0, ry, 0] }));
+  }
+}
+
+// Kaydırak oluğu: eğri boyunca yarım boru (açık tarafı yukarı)
+export function olukGeo(noktalar, r = 0.55, adim = 80, yay = 10, kalin = 0.06) {
+  const egri = new THREE.CatmullRomCurve3(noktalar.map(p => new THREE.Vector3(...p)));
+  const P = [], I = [], up = new THREE.Vector3(0, 1, 0), T = new THREE.Vector3(), S = new THREE.Vector3(), N = new THREE.Vector3(), c = new THREE.Vector3();
+  const halka = (yay + 1) * 2;
+  for (let i = 0; i <= adim; i++) {
+    const u = i / adim; egri.getPointAt(u, c); egri.getTangentAt(u, T);
+    S.crossVectors(T, up).normalize(); N.crossVectors(S, T).normalize();
+    for (const rr of [r, r + kalin]) for (let j = 0; j <= yay; j++) {
+      const a = j / yay * Math.PI;
+      P.push(c.x + S.x * Math.cos(a) * rr - N.x * Math.sin(a) * rr, c.y + S.y * Math.cos(a) * rr - N.y * Math.sin(a) * rr, c.z + S.z * Math.cos(a) * rr - N.z * Math.sin(a) * rr);
+    }
+  }
+  for (let i = 0; i < adim; i++) for (let k2 = 0; k2 < 2; k2++) for (let j = 0; j < yay; j++) {
+    const a = i * halka + k2 * (yay + 1) + j, b = a + halka;
+    if (k2 === 0) I.push(a, a + 1, b, a + 1, b + 1, b); else I.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+  g.computeVertexNormals();
+  const uv = new Float32Array(P.length / 3 * 2); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return { geo: g, egri };
+}
+// Güneş şemsiyesi
+export function semsiye(Y, x, z, renk, h = 2.4, R = 1.5) {
+  Y.silindir(Y.renk('#e8e4dc', { metal: true }), x, h / 2, z, 0.035, 0.035, h, 6);
+  const g = new THREE.ConeGeometry(R, 0.55, 8, 1, true);
+  Y.ekle(Y.mal('semsiye' + renk, () => new THREE.MeshStandardMaterial({ color: renk, roughness: 0.75, side: THREE.DoubleSide })), donustur(g, { p: [x, h + 0.1, z] }));
+  Y.silindir(Y.renk('#f4f1ea'), x, h + 0.4, z, 0.05, 0.05, 0.12, 6);
+  Y.silindir(Y.renk('#5a5f66'), x, 0.04, z, 0.28, 0.32, 0.08, 10);
+}
+// Palmiye
+export function palmiye(Y, x, z, h = 6, tohum = 1) {
+  const r = rng(tohum * 53 + 3);
+  const govde = Y.mal('palmiyeGovde', () => new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.95, flatShading: true }));
+  const yaprak = Y.mal('palmiyeYaprak', () => new THREE.MeshStandardMaterial({ color: '#3f8f3a', roughness: 0.8, side: THREE.DoubleSide, flatShading: true }));
+  const egim = (r() - 0.5) * 0.5, yon = r() * 6.28;
+  let px = x, pz = z, py = 0; const n = 7;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, dx = Math.cos(yon) * egim * t * t * h * 0.25, dz = Math.sin(yon) * egim * t * t * h * 0.25;
+    Y.ekle(govde, donustur(new THREE.CylinderGeometry(0.17 - t * 0.05, 0.2 - t * 0.05, h / n * 1.05, 7), { p: [x + dx, py + h / n / 2, z + dz] }));
+    py += h / n; px = x + dx; pz = z + dz;
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + r() * 0.3, L = 2.2 + r() * 0.8;
+    const g = new THREE.PlaneGeometry(L, 0.55, 4, 1);
+    const p = g.attributes.position;
+    for (let j = 0; j < p.count; j++) { const xx = p.getX(j) + L / 2; p.setY(j, p.getY(j) * (1 - xx / L * 0.8)); p.setZ(j, -0.35 * (xx / L) ** 2 * L * 0.6); }
+    g.translate(L / 2, 0, 0); g.rotateX(-Math.PI / 2 + 0.25); g.computeVertexNormals();
+    Y.ekle(yaprak, donustur(g, { p: [px, py, pz], r: [0, a, -0.25 - r() * 0.3], sira: 'YXZ' }));
+  }
+  Y.kure(Y.renk('#5b4630'), px, py - 0.1, pz, 0.28, [1, 0.8, 1], 8);
 }
 
 // Gökyüzü kubbesi

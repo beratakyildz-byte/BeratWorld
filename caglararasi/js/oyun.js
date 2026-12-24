@@ -17,8 +17,12 @@ import { S, silahBagla, silahGuncelle, donanimKur, slotSec, slotKaydir, mermiAl,
 import * as K from './kural.js';
 import kutuHarita from './haritalar/kutu.js';
 import otoparkHarita from './haritalar/otopark.js';
+import buzHarita from './haritalar/buz.js';
+import havuzHarita from './haritalar/havuz.js';
+import mutfakHarita from './haritalar/mutfak.js';
+import labHarita from './haritalar/lab.js';
 
-export const HARITALAR = { otopark: otoparkHarita, kutu: kutuHarita };
+export const HARITALAR = { otopark: otoparkHarita, buz: buzHarita, havuz: havuzHarita, mutfak: mutfakHarita, lab: labHarita, kutu: kutuHarita };
 G.haritaListesi = Object.keys(HARITALAR);
 
 // ---------- çizim kurulumu ----------
@@ -870,7 +874,7 @@ function adim(gercekDt) {
     menuT += dt;
     vitrinAdim(dt);
     efekt.adim(dt);
-    G.harita?.guncelle?.(dt, menuT);
+    G.harita?.guncelle?.(dt, menuT, sahne, G.kisiler);
     if (G.durum === 'lobi' && K.evMi()) { G.Z += gercekDt; K.evGuncelle(gercekDt); }
     else if (G.durum === 'lobi') G.Z += gercekDt;
     return;
@@ -883,7 +887,7 @@ function adim(gercekDt) {
     kamera.lookAt(0, tavan ? 1.6 : 1.2, 0);
     fovAyarla(95);
     efekt.adim(dt);
-    G.harita?.guncelle?.(dt, menuT);
+    G.harita?.guncelle?.(dt, menuT, sahne, G.kisiler);
     if (G.durum === 'lobi' && K.evMi()) { G.Z += gercekDt; K.evGuncelle(gercekDt); }
     else if (G.durum === 'lobi') G.Z += gercekDt;
     return;
@@ -920,7 +924,7 @@ function adim(gercekDt) {
   }
   uzaklariGuncelle(dt);
   efekt.adim(dt);
-  G.harita?.guncelle?.(dt, G.Z);
+  G.harita?.guncelle?.(dt, G.Z, sahne, G.kisiler);
   kameraGuncelle(dt);
   if (b) el.guncelle(dt, elDurumu(b, inis));
   hudGuncelle(dt);
@@ -940,7 +944,15 @@ function mermiOlayGorsel(o, c) {
   efekt.toz(c.nokta); ses.saplan(c.nokta);
 }
 
+let suAltiEl = null, suAltiDurum = false;
+function suAltiKontrol() {
+  suAltiEl ??= document.getElementById('suAlti');
+  const p = kamera.position, b = D.bolgede(p.x, p.y, p.z, 'su');
+  const alt = !!(b && p.y < b.yuzey) && G.durum === 'mac';
+  if (alt !== suAltiDurum) { suAltiDurum = alt; suAltiEl?.classList.toggle('acik', alt); }
+}
 function ciz() {
+  suAltiKontrol();
   sonIslem.ciz(G.durum === 'mac' && G.ben && G.ben.canli && G.mac?.basladi);
 }
 function boyutla() {

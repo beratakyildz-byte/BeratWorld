@@ -8,7 +8,7 @@
 <meta name="description" content="Tarayıcıda 2–4 kişilik FPS. Oda kur, kodu arkadaşına at; kılıçtan lazere 24 silahla düello yap.">
 <meta name="theme-color" content="#0f1720">
 <link rel="icon" href="onizleme.jpg">
-<link rel="stylesheet" href="stil.css?v=3">
+<link rel="stylesheet" href="stil.css?v=4">
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
 <script src="lib/peerjs.min.js?v=1"></script>
 </head>
@@ -16,6 +16,7 @@
 <canvas id="sahne"></canvas>
 
 <div id="hud" hidden>
+  <div id="suAlti"></div>
   <div id="vinyet"></div>
   <div id="kanKenar"></div>
   <div id="durbun" hidden><i></i></div>
@@ -44,7 +45,7 @@
   <div class="menuKutu">
     <div class="logo">
       <h1>ÇAĞLAR ARASI</h1>
-      <p>Kılıçtan lazere · 24 silah · 2–4 kişi</p>
+      <p>Kılıçtan lazere · 24 silah · 5 harita · 2–4 kişi</p>
     </div>
     <div class="kimlik">
       <label class="alan"><span>Takma adın</span><input id="adGir" maxlength="14" autocomplete="off" spellcheck="false"></label>
@@ -170,6 +171,6 @@
 
 <div id="yukleniyor" class="katman"><div class="yukKutu"><h1>ÇAĞLAR ARASI</h1><div class="yukCubuk"><i id="yukDolu"></i></div><p id="yukYazi">Yükleniyor…</p></div></div>
 <script>setTimeout(function () { var y = document.getElementById('yukleniyor'); if (y && !window.CA) document.getElementById('yukYazi').textContent = 'Oyun dosyaları yüklenemedi. Sayfayı yenile; olmazsa Chrome ya da Edge ile aç.'; }, 15000);</script>
-<script type="module" src="js/ana.js?v=3"></script>
+<script type="module" src="js/ana.js?v=4"></script>
 </body>
 </html>

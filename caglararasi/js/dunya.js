@@ -205,7 +205,8 @@ function navKur() {
       return null;
     });
     for (const y of [...ustler].sort((a, b) => a - b)) {
-      if (cakisan(cx, y + 0.05, cz, 0.3, 1.7)) continue;
+      // ayak hizasındaki alçak engeller (bir sonraki basamak) düğümü geçersiz kılmasın
+      if (cakisan(cx, y + 0.5, cz, 0.3, 1.25)) continue;
       const tehlike = D.bolgeler.some(z => z.tip === 'sicak' && cx >= z.min[0] && cx <= z.max[0] && cz >= z.min[2] && cz <= z.max[2] && y + 0.5 >= z.min[1] && y <= z.max[1]);
       if (tehlike) continue;
       const n = { i, j, x: cx, y, z: cz, k: [], id: dugum.length, bilesen: -1 };
@@ -220,7 +221,7 @@ function navKur() {
         const dy = m.y - n.y;
         if (dy > 0.5 || dy < -4.5) continue;
         const ust = Math.max(n.y, m.y) + 0.05;
-        if (cakisan((n.x + m.x) / 2, ust, (n.z + m.z) / 2, 0.28, 1.6)) continue;
+        if (cakisan((n.x + m.x) / 2, ust + 0.45, (n.z + m.z) / 2, 0.28, 1.15)) continue;
         if (di && dj) { // çaprazda köşe kesme
           const a = bul(n.i + di, n.j).some(q => Math.abs(q.y - n.y) < 0.5), c = bul(n.i, n.j + dj).some(q => Math.abs(q.y - n.y) < 0.5);
           if (!a || !c) continue;

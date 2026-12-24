@@ -92,6 +92,9 @@ input[type=range] { width: 100%; accent-color: var(--vurgu); }
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; font-family: var(--baslik); }
+#suAlti { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.12s; background: radial-gradient(ellipse at 50% 30%, rgba(60, 190, 230, 0.28), rgba(8, 70, 120, 0.62) 85%); mix-blend-mode: multiply; }
+#suAlti.acik { opacity: 1; animation: suDalga 3s ease-in-out infinite; }
+@keyframes suDalga { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
 #vinyet { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(120, 0, 0, 0) 38%, rgba(150, 0, 0, 0.55) 78%, rgba(90, 0, 0, 0.92) 100%); transition: opacity 0.15s; }
 #kanKenar { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 120px 30px rgba(200, 0, 0, 0.8); }
 #nisan { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transition: opacity 0.1s; }
@@ -249,7 +252,9 @@ table.skor .bot { color: var(--soluk); font-size: 12px; margin-left: 6px; }
 .sec.paket { flex-wrap: wrap; background: none; padding: 0; gap: 6px; }
 .sec.paket button { background: rgba(255,255,255,.07); border: 1px solid var(--cizgi); }
 #secHarita { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.haritaKart { text-align: left; border: 2px solid transparent; border-radius: 12px; padding: 10px 11px; color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--r) 30%, transparent), rgba(255,255,255,.04)); display: flex; flex-direction: column; gap: 3px; }
+.haritaKart { text-align: left; border: 2px solid transparent; border-radius: 12px; padding: 10px 11px; color: #fff; background: linear-gradient(180deg, rgba(8,12,18,.15) 0%, rgba(8,12,18,.55) 45%, rgba(8,12,18,.92) 100%), var(--g, none) center / cover, linear-gradient(135deg, color-mix(in srgb, var(--r) 30%, transparent), rgba(255,255,255,.04)); display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-height: 108px; text-shadow: 0 1px 3px rgba(0,0,0,.7); transition: transform .12s, box-shadow .12s; }
+.haritaKart:not(:disabled):hover { transform: translateY(-2px); }
+.haritaKart.rastgele { justify-content: center; }
 .haritaKart b { font-family: var(--baslik); font-size: 17px; letter-spacing: .04em; }
 .haritaKart small { font-size: 11.5px; color: #d3dbe3; line-height: 1.3; }
 .haritaKart.secili { border-color: var(--r); box-shadow: 0 0 0 1px var(--r) inset; }
