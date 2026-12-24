@@ -340,7 +340,7 @@ export class Efektler {
         const v = [Math.cos(aci) * Math.cos(el) * hiz + yx * 3.5, Math.sin(el) * hiz + 2.5 + yy * 2, Math.sin(aci) * Math.cos(el) * hiz + yz * 3.5];
         this._damla([mx + (rnd() - 0.5) * 0.4, poz[1] + 0.3 + rnd() * (boy - 0.3), mz + (rnd() - 0.5) * 0.4], v, 0.012 + rnd() * 0.03, rnd() < 0.28);
       }
-      for (let k = 0; k < 9; k++) this._puf(this.sisDoku, [mx + (rnd() - 0.5) * 0.6, my + (rnd() - 0.3) * 0.8, mz + (rnd() - 0.5) * 0.6], 0.6 + rnd() * 0.5, 1.6 + rnd() * 1.2, 0.5 + rnd() * 0.35, 0.8, [yx * 1.2 + (rnd() - 0.5), 0.4 + rnd() * 0.6, yz * 1.2 + (rnd() - 0.5)]);
+      // (kan sisi bulutları kaldırıldı: koyu kare gibi görünüyordu)
       // altındaki büyüyen kan gölü
       const alt = isinHarita([mx, poz[1] + 0.5, mz], [0, -1, 0], 4);
       if (alt) this.kanIz.ekle([mx, poz[1] + 0.5 - alt.t, mz], alt.n, 1.7 + rnd() * 0.7, (rnd() * 8) | 0, rnd() * 6.28, 2.6);
@@ -405,7 +405,6 @@ export class Efektler {
       const sp = 1.5 + Math.random() * 4.5;
       this._damla(p.slice(), [yon[0] * sp + (Math.random() - 0.5) * 2.4, yon[1] * sp + Math.random() * 2.2, yon[2] * sp + (Math.random() - 0.5) * 2.4], 0.01 + Math.random() * 0.022, Math.random() < 0.3);
     }
-    this._puf(this.sisDoku, p, 0.25, guclu ? 1.0 : 0.7, 0.32, 0.75, [yon[0] * 1.5, 0.2, yon[2] * 1.5]);
     const h = isinHarita(p, yon, 2.6);
     if (h) this.kanIz.ekle([p[0] + yon[0] * h.t, p[1] + yon[1] * h.t, p[2] + yon[2] * h.t], h.n, 0.35 + Math.random() * 0.4, Math.abs(h.n[1]) > 0.5 ? (Math.random() * 8) | 0 : 8 + ((Math.random() * 4) | 0), Math.random() * 6.28);
   }

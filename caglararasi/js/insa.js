@@ -137,6 +137,90 @@ export const doku = {
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w * 0.5, y - 8 - r() * 6, x + w, y + (r() - 0.5) * 6); g.stroke();
     }
   }),
+  // kumtaşı duvar: kaydırmalı blok sıraları, harç, aşınma
+  kumtasi: (renk = '#c9a46c') => tuvalDoku(`kumtasi${renk}`, 512, (g, S, r) => {
+    g.fillStyle = renk; g.fillRect(0, 0, S, S);
+    const sira = 8, h = S / sira, adet = 4, w = S / adet;
+    for (let j = 0; j < sira; j++) {
+      const kay = (j % 2) * 0.5;
+      for (let i = -1; i <= adet; i++) {
+        const c = new THREE.Color(renk).offsetHSL((r() - 0.5) * 0.02, (r() - 0.5) * 0.06, (r() - 0.5) * 0.1);
+        g.fillStyle = '#' + c.getHexString();
+        const x = (i + kay) * w;
+        g.fillRect(x + 2, j * h + 2, w - 4, h - 4);
+        // blok kenarında hafif aşınma
+        g.fillStyle = 'rgba(255,240,210,0.10)'; g.fillRect(x + 3, j * h + 3, w - 6, 3);
+        g.fillStyle = 'rgba(70,45,20,0.12)'; g.fillRect(x + 3, j * h + h - 6, w - 6, 3);
+      }
+    }
+    gurultu(g, S, r, 26, 2);
+    g.strokeStyle = 'rgba(95,66,36,0.55)'; g.lineWidth = 3;
+    for (let j = 0; j <= sira; j++) { g.beginPath(); g.moveTo(0, j * h); g.lineTo(S, j * h); g.stroke(); }
+    for (let j = 0; j < sira; j++) for (let i = 0; i <= adet; i++) { const x = ((i + (j % 2) * 0.5) % adet) * w; g.beginPath(); g.moveTo(x, j * h); g.lineTo(x, j * h + h); g.stroke(); }
+    for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(80,55,30,${0.04 + r() * 0.08})`; g.beginPath(); g.ellipse(r() * S, r() * S, 12 + r() * 50, 6 + r() * 20, r() * 3, 0, 6.3); g.fill(); }
+    for (let k = 0; k < 7; k++) { g.strokeStyle = `rgba(60,40,20,${0.2 + r() * 0.2})`; g.lineWidth = 1; let x = r() * S, y = r() * S; g.beginPath(); g.moveTo(x, y); for (let t = 0; t < 4; t++) { x += (r() - 0.5) * 30; y += r() * 26; g.lineTo(x, y); } g.stroke(); }
+  }),
+  // sıva: yumuşak dalgalı yüzey, lekeler, yer yer dökülmüş sıvanın altından taş
+  siva: (renk = '#dcc39a') => tuvalDoku(`siva${renk}`, 512, (g, S, r) => {
+    g.fillStyle = renk; g.fillRect(0, 0, S, S); gurultu(g, S, r, 14, 2);
+    for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,245,225' : '120,90,55'},${0.04 + r() * 0.07})`; g.beginPath(); g.ellipse(r() * S, r() * S, 20 + r() * 80, 10 + r() * 40, r() * 3, 0, 6.3); g.fill(); }
+    // aşağı doğru akıntı lekeleri
+    for (let k = 0; k < 10; k++) { const x = r() * S, y = r() * S * 0.5, L = 40 + r() * 140; const gr = g.createLinearGradient(0, y, 0, y + L); gr.addColorStop(0, 'rgba(110,80,50,0.18)'); gr.addColorStop(1, 'rgba(110,80,50,0)'); g.fillStyle = gr; g.fillRect(x, y, 3 + r() * 8, L); }
+    // dökülmüş sıva
+    for (let k = 0; k < 3; k++) {
+      const x = r() * S, y = r() * S, rw = 26 + r() * 40, rh = 16 + r() * 24;
+      g.save(); g.beginPath(); g.ellipse(x, y, rw, rh, r() * 3, 0, 6.3); g.clip();
+      g.fillStyle = '#b08a5a'; g.fillRect(x - rw, y - rh, rw * 2, rh * 2);
+      g.strokeStyle = 'rgba(80,55,30,0.6)'; g.lineWidth = 2;
+      for (let yy = y - rh; yy < y + rh; yy += 12) { g.beginPath(); g.moveTo(x - rw, yy); g.lineTo(x + rw, yy); g.stroke(); }
+      g.restore();
+      g.strokeStyle = 'rgba(90,62,34,0.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, rw, rh, 0, 0, 6.3); g.stroke();
+    }
+    for (let k = 0; k < 6; k++) { g.strokeStyle = `rgba(70,48,25,${0.25 + r() * 0.2})`; g.lineWidth = 1; let x = r() * S, y = r() * S; g.beginPath(); g.moveTo(x, y); for (let t = 0; t < 5; t++) { x += (r() - 0.5) * 34; y += (r() - 0.2) * 28; g.lineTo(x, y); } g.stroke(); }
+  }),
+  // kum zemin: rüzgâr dalgacıkları ve taneler
+  kum: (renk = '#d9b985') => tuvalDoku(`kum${renk}`, 512, (g, S, r) => {
+    g.fillStyle = renk; g.fillRect(0, 0, S, S); gurultu(g, S, r, 20, 2);
+    for (let k = 0; k < 90; k++) {
+      const y = r() * S, x = r() * S, w = 60 + r() * 160;
+      g.strokeStyle = `rgba(${r() < 0.5 ? '255,240,205' : '150,112,64'},${0.12 + r() * 0.12})`; g.lineWidth = 1.5 + r() * 2;
+      g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + w * 0.3, y - 5, x + w * 0.6, y + 5, x + w, y); g.stroke();
+    }
+    for (let k = 0; k < 3500; k++) { g.fillStyle = r() < 0.5 ? 'rgba(255,248,225,0.22)' : 'rgba(110,80,45,0.22)'; g.fillRect(r() * S, r() * S, 1.5, 1.5); }
+    for (let k = 0; k < 12; k++) { g.fillStyle = 'rgba(120,90,55,0.08)'; g.beginPath(); g.ellipse(r() * S, r() * S, 30 + r() * 70, 14 + r() * 30, r() * 3, 0, 6.3); g.fill(); }
+  }),
+  // oluklu sac (dikey oluklar, pas akıntıları)
+  oluklu: (renk = '#8a9299', pas = 0.5) => tuvalDoku(`oluklu${renk}${pas}`, 512, (g, S, r) => {
+    g.fillStyle = renk; g.fillRect(0, 0, S, S);
+    const ad = 16, w = S / ad;
+    for (let i = 0; i < ad; i++) {
+      const gr = g.createLinearGradient(i * w, 0, i * w + w, 0);
+      gr.addColorStop(0, 'rgba(0,0,0,0.28)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.05)'); gr.addColorStop(1, 'rgba(0,0,0,0.3)');
+      g.fillStyle = gr; g.fillRect(i * w, 0, w, S);
+    }
+    gurultu(g, S, r, 14, 2);
+    for (let k = 0; k < 26 * pas; k++) { const x = r() * S, y = r() * S * 0.6, L = 40 + r() * 200; const gr = g.createLinearGradient(0, y, 0, y + L); gr.addColorStop(0, 'rgba(130,62,25,0.45)'); gr.addColorStop(1, 'rgba(130,62,25,0)'); g.fillStyle = gr; g.fillRect(x, y, 2 + r() * 6, L); }
+    g.fillStyle = 'rgba(40,40,40,0.5)'; g.fillRect(0, S - 6, S, 6); g.fillRect(0, 0, S, 4);
+    for (let x = w / 2; x < S; x += w * 2) { g.fillStyle = 'rgba(30,30,30,0.6)'; g.beginPath(); g.arc(x, 12, 3, 0, 6.3); g.arc(x, S - 14, 3, 0, 6.3); g.fill(); }
+  }),
+  // tel örgü (saydam zeminli)
+  tel: () => tuvalDoku('tel', 256, (g, S) => {
+    g.clearRect(0, 0, S, S);
+    g.strokeStyle = 'rgba(170,176,182,1)'; g.lineWidth = 3;
+    for (let k = -S; k < S * 2; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + S, S); g.stroke(); g.beginPath(); g.moveTo(k, S); g.lineTo(k + S, 0); g.stroke(); }
+  }),
+  // kaldırım taşı (düzensiz taşlar)
+  kaldirim: (renk = '#b89b74') => tuvalDoku(`kaldirim${renk}`, 512, (g, S, r) => {
+    g.fillStyle = '#7a6448'; g.fillRect(0, 0, S, S);
+    const n = 6, c = S / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const t = new THREE.Color(renk).offsetHSL(0, (r() - 0.5) * 0.05, (r() - 0.5) * 0.12);
+      g.fillStyle = '#' + t.getHexString();
+      const x = i * c + (j % 2) * c * 0.5, y = j * c, p = 4 + r() * 4;
+      for (const ox of [0, -S]) { g.beginPath(); g.moveTo(x + ox + p, y + p); g.lineTo(x + ox + c - p * 0.6, y + p * 0.8); g.lineTo(x + ox + c - p, y + c - p); g.lineTo(x + ox + p * 0.7, y + c - p * 0.6); g.closePath(); g.fill(); }
+    }
+    gurultu(g, S, r, 18, 2);
+  }),
   yazi: (yazi, renk = '#ffd23f', zemin = 'rgba(0,0,0,0)', boyut = 512) => tuvalDoku(`yazi${yazi}${renk}${zemin}`, boyut, (g, S) => {
     g.fillStyle = zemin; g.fillRect(0, 0, S, S);
     g.fillStyle = renk; g.font = `700 ${S * 0.62}px Oswald, Arial Narrow, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';

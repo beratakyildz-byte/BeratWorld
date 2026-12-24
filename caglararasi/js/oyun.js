@@ -21,8 +21,10 @@ import buzHarita from './haritalar/buz.js';
 import havuzHarita from './haritalar/havuz.js';
 import mutfakHarita from './haritalar/mutfak.js';
 import labHarita from './haritalar/lab.js';
+import kasabaHarita from './haritalar/kasaba.js';
+import depoHarita from './haritalar/depo.js';
 
-export const HARITALAR = { otopark: otoparkHarita, buz: buzHarita, havuz: havuzHarita, mutfak: mutfakHarita, lab: labHarita, kutu: kutuHarita };
+export const HARITALAR = { otopark: otoparkHarita, buz: buzHarita, havuz: havuzHarita, mutfak: mutfakHarita, lab: labHarita, kasaba: kasabaHarita, depo: depoHarita, kutu: kutuHarita };
 G.haritaListesi = Object.keys(HARITALAR);
 
 // ---------- çizim kurulumu ----------
