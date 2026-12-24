@@ -1,0 +1,10 @@
+{
+  "name": "Lezzet Dünyası",
+  "short_name": "Lezzet Dünyası",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#3e2723",
+  "theme_color": "#3e2723",
+  "lang": "tr"
+}
