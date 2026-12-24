@@ -1,11 +1,11 @@
 // Çağlar Arası · Kurucu (hakem) kuralları: hasar, ölüm, doğma, skor, mermiler, botlar, maç akışı
 import { SILAH, SILAHLAR, acikSilahlar, hasarCarpani, silahNo } from './silahlar.js';
-import { G, SABIT, r2, r3, kenet, sayiMi, diziMi, normal, BOT_ADLARI, BOT_RENK, TAKIM, ZORLUK } from './durum.js';
+import { G, SABIT, r2, r3, kenet, sayiMi, diziMi, normal, BOT_ADLARI, BOT_RENK, BOT_SINIR, TAKIM, ZORLUK, simdi } from './durum.js';
 import * as D from './dunya.js';
 import { botDusun, botHazirla, botDonanim, botYonu } from './bot.js';
 import {
   olumUygula, dogusUygula, hasarGeldi, atisGorsel, skorUygula, macSonuUygula, isinTara, kisiYap, kisiSil, karakterDegis,
-  yakinGorsel, yakinIsabetGorsel, mermiGorselEkle, mermiBitirGorsel, plazmaGorsel, sarjGorsel, lobiGonder, sohbetGoster, alGorsel,
+  yakinGorsel, yakinIsabetGorsel, mermiGorselEkle, mermiBitirGorsel, plazmaGorsel, sarjGorsel, lobiGonder, sohbetGoster, alGorsel, lobiyeGec,
 } from './oyun.js';
 
 export const evMi = () => G.rol === 'ev' || G.rol === 'tek';
@@ -496,33 +496,68 @@ export function evGuncelle(dt) {
       }
       toplamaKontrol();
     }
-    if (M.bitti && G.Z - M.bitisZ >= SABIT.SONUC_SURE) lobiyeDon();
+    if (M.bitti && (simdi() - (M.bitisYerel ?? simdi())) >= SABIT.SONUC_SURE) lobiyeDon();
   }
   gonderT -= dt;
   if (gonderT <= 0) { gonderT = 0.05; anlikGonder(); }
 }
 
 // ---------- botlar ----------
-export function botlariAyarla(sayi) {
+function botEkle(takim) {
+  let no = 10; while (G.kisiler.has(no)) no++;
+  const adlar = BOT_ADLARI.filter(a => ![...G.kisiler.values()].some(b => b.ad === a));
+  const ad = adlar[(Math.random() * adlar.length) | 0] || 'Bot ' + no;
+  const renk = BOT_RENK[(no - 10) % BOT_RENK.length];
+  const b = kisiYap(no, ad, renk, true, false);
+  istatSifir(b); botHazirla(b);
+  b.hazir = true;
+  b.takim = takimli() ? (takim || takimSec()) : null;
+  if (b.takim) b.model?.userData.renkAyarla(TAKIM[b.takim].renk);
+  const acik = acikSilahlar(G.oda.donemler, G.oda.kapali);
+  const anaL = acik.filter(id => SILAH[id].sinif === 'ana'), yakinL = acik.filter(id => SILAH[id].sinif === 'yakin');
+  b.donanim = { ana: anaL[(Math.random() * anaL.length) | 0] || null, yakin: yakinL[(Math.random() * yakinL.length) | 0] || null };
+  yay({ k: 'geldi', no, ad, renk, bot: 1, tk: b.takim || null, kr: b.kr });
+  if (G.durum === 'mac' && G.mac?.basladi && !G.mac.bitti) { b.olumT = G.Z - SABIT.OLUM_SURE + 0.5; }
+  return b;
+}
+function botCikar(b) { kisiSil(b.no); yay({ k: 'gitti', no: b.no }); }
+
+// odadaki bot sayısını ayara eşitle: serbestte toplam, takımlıda her takım için ayrı
+export function botlariEsitle() {
+  const oda = G.oda;
   const botlar = [...G.kisiler.values()].filter(k => k.bot);
-  while (botlar.length > sayi) { const b = botlar.pop(); kisiSil(b.no); yay({ k: 'gitti', no: b.no }); }
-  const adlar = BOT_ADLARI.filter(a => !botlar.some(b => b.ad === a));
-  while (botlar.length < sayi) {
-    let no = 10; while (G.kisiler.has(no)) no++;
-    const ad = adlar.splice((Math.random() * adlar.length) | 0, 1)[0] || 'Bot ' + no;
-    const renk = BOT_RENK[(no - 10) % BOT_RENK.length];
-    const b = kisiYap(no, ad, renk, true, false);
-    istatSifir(b); botHazirla(b);
-    b.hazir = true;
-    if (takimli()) b.takim = takimSec();
-    const acik = acikSilahlar(G.oda.donemler, G.oda.kapali);
-    const anaL = acik.filter(id => SILAH[id].sinif === 'ana'), yakinL = acik.filter(id => SILAH[id].sinif === 'yakin');
-    b.donanim = { ana: anaL[(Math.random() * anaL.length) | 0] || null, yakin: yakinL[(Math.random() * yakinL.length) | 0] || null };
-    botlar.push(b);
-    yay({ k: 'geldi', no, ad, renk, bot: 1, tk: b.takim || null });
-    if (G.durum === 'mac' && G.mac?.basladi && !G.mac.bitti) { b.olumT = G.Z - SABIT.OLUM_SURE + 0.5; }
+  if (takimli()) {
+    const hedef = { k: kenet(oda.botK | 0, 0, BOT_SINIR.takim), m: kenet(oda.botM | 0, 0, BOT_SINIR.takim) };
+    oda.botK = hedef.k; oda.botM = hedef.m;
+    const say = { k: botlar.filter(b => b.takim === 'k'), m: botlar.filter(b => b.takim === 'm') };
+    for (const b of botlar) if (b.takim !== 'k' && b.takim !== 'm') {
+      const t = say.k.length < hedef.k ? 'k' : say.m.length < hedef.m ? 'm' : null;
+      if (t) { b.takim = t; b.model?.userData.renkAyarla(TAKIM[t].renk); say[t].push(b); } else botCikar(b);
+    }
+    for (const t of ['k', 'm']) {
+      while (say[t].length > hedef[t]) botCikar(say[t].pop());
+      while (say[t].length < hedef[t]) say[t].push(botEkle(t));
+    }
+    oda.bot = hedef.k + hedef.m;
+  } else {
+    const n = kenet(oda.bot | 0, 0, BOT_SINIR.serbest); oda.bot = n;
+    while (botlar.length > n) botCikar(botlar.pop());
+    while (botlar.length < n) botlar.push(botEkle(null));
   }
   lobiGonder();
+}
+export function botlariAyarla(sayi) { G.oda.bot = sayi; botlariEsitle(); }
+
+// serbestten takımlıya geçerken botları takımlara dengeli dağıt
+export function takimBotlariHesapla() {
+  const oda = G.oda;
+  const insan = [...G.kisiler.values()].filter(k => !k.bot);
+  const hk = insan.filter(k => k.takim === 'k').length, hm = insan.filter(k => k.takim === 'm').length;
+  const bot = Math.max(oda.bot | 0, 1);
+  const toplam = insan.length + bot, yari = Math.ceil(toplam / 2);
+  oda.botK = kenet(yari - hk, 0, BOT_SINIR.takim);
+  oda.botM = kenet(bot - oda.botK, 0, BOT_SINIR.takim);
+  if (hm + oda.botM < hk + oda.botK - 1) oda.botM = kenet(hk + oda.botK - hm, 0, BOT_SINIR.takim);
 }
 
 export function takimSec() {
@@ -531,9 +566,10 @@ export function takimSec() {
   return k <= m ? 'k' : 'm';
 }
 
-export function takimlariDengele() {
+export function takimlariDengele(sadeceInsan = false) {
   if (!takimli()) { for (const k of G.kisiler.values()) k.takim = null; return; }
-  for (const k of G.kisiler.values()) if (!k.takim) k.takim = takimSec();
+  for (const k of G.kisiler.values()) if (!k.takim && !k.bot) k.takim = takimSec();
+  if (!sadeceInsan) for (const k of G.kisiler.values()) if (!k.takim) k.takim = takimSec();
 }
 
 // ---------- maç akışı ----------

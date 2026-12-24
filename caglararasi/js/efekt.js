@@ -1,6 +1,7 @@
 // Çağlar Arası · Efektler: parçalanma, kan, iz (decal), mermi izi, kıvılcım, namlu alevi
 import * as THREE from 'three';
 import { D, isinHarita } from './dunya.js';
+import { Savurmalar } from './savurma.js';
 
 export function mulberry(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -290,7 +291,11 @@ export class Efektler {
     this._d = new THREE.Object3D();
     this._d.rotation.order = 'YXZ';
     this._c = new THREE.Color();
+    // yakın dövüş savurma izleri
+    this.savurmalar = new Savurmalar(sahne);
   }
+
+  savurma(o) { this.savurmalar.ekle(o); }
 
   // ---------- parçalanma ----------
   patlat({ poz, renk, palet = null, yon = [0, 0, 0], tohum = 1, kafa = false, egik = false }) {
@@ -467,6 +472,7 @@ export class Efektler {
   // ---------- her kare ----------
   adim(dt) {
     this.kanIz.adim(dt);
+    this.savurmalar.adim(dt);
     const d = this._d;
     const G = 18;
     for (const g of this.parcaMesh) {
@@ -638,5 +644,6 @@ export class Efektler {
     for (let i = 0; i < this.KK; i++) this.kivMesh.setMatrixAt(i, this._d.matrix.makeScale(0, 0, 0));
     this.damlaMesh.instanceMatrix.needsUpdate = true; this.kivMesh.instanceMatrix.needsUpdate = true;
     for (const f of this.puflar) { f.aktif = false; f.s.visible = false; }
+    this.savurmalar.temizle();
   }
 }

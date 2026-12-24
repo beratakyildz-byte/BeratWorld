@@ -155,7 +155,9 @@ table.skor .bot { color: var(--soluk); font-size: 12px; margin-left: 6px; }
 /* ---------- tam sürüm HUD ---------- */
 #nisan em { position: absolute; width: 22px; height: 22px; left: -11px; top: -11px; border: 2px solid var(--nisan, #fff); border-radius: 50%; opacity: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
 #nisan.yakin i { opacity: 0; }
-#nisan.yakin em { opacity: .7; }
+#nisan.yakin em { opacity: .7; transition: transform .1s, border-color .1s, box-shadow .1s; }
+/* yakın dövüşte rakip erişimdeyse halka kızarır */
+#nisan.yakin.menzilde em { opacity: 1; border-color: #ff5a3c; transform: scale(1.3); box-shadow: 0 0 10px rgba(255,80,50,.85), 0 0 0 1px rgba(0,0,0,.5); }
 #ustOrta { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
 .skorBen { font-size: 44px; font-weight: 700; line-height: 1; }
 .skorAlt { font-size: 13px; letter-spacing: 0.12em; color: #d9e3ec; display: flex; gap: 12px; justify-content: center; align-items: center; }
@@ -183,6 +185,10 @@ table.skor .bot { color: var(--soluk); font-size: 12px; margin-left: 6px; }
 #kirmiziNokta { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(circle at center, rgba(0,0,0,0) 0, rgba(0,0,0,0) 15vh, rgba(10,12,14,.55) 15.6vh, rgba(10,12,14,.92) 17vh, rgba(0,0,0,0) 17.4vh); }
 #kirmiziNokta i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #ff3b2f; box-shadow: 0 0 4px 1px rgba(255, 50, 40, .9), 0 0 12px rgba(255, 60, 40, .5); }
 #hud.noktada #nisan { opacity: 0 !important; }
+/* yay ve mızrakla nişan alırken ortadaki nişan noktası */
+#adsNokta { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; transition: opacity .12s; }
+#adsNokta i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--nisan, #fff); box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 0 8px rgba(255,255,255,.35); }
+#adsNokta b { position: absolute; width: 26px; height: 26px; margin: -13px; border-radius: 50%; border: 1.5px solid var(--nisan, #fff); opacity: .55; box-shadow: 0 0 0 1px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.25); }
 #durbun i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ff3a2a; box-shadow: 0 0 6px #ff3a2a; }
 #geriSayim { position: absolute; top: 13%; left: 50%; transform: translateX(-50%); text-align: center; text-shadow: 0 3px 12px rgba(0,0,0,.7); }
 #geriSayim small { display: block; letter-spacing: .3em; font-size: 16px; color: var(--vurgu2); }
@@ -244,9 +250,25 @@ table.skor .bot { color: var(--soluk); font-size: 12px; margin-left: 6px; }
 .oyuncu .bot { font-size: 10px; color: var(--soluk); border: 1px solid var(--cizgi); border-radius: 4px; padding: 0 4px; }
 .oyuncu .hazirMi { margin-left: auto; font-size: 11px; color: var(--soluk); letter-spacing: .06em; }
 .oyuncu .hazirMi.evet { color: #7ee04a; font-weight: 700; }
-.takimRozet { border: 0; border-radius: 6px; font-size: 11px; font-weight: 700; padding: 2px 7px; color: #fff; }
-.takimRozet.tk { background: #e8453c; } .takimRozet.tm { background: #3a86ff; }
-.takimRozet:disabled { opacity: .85; cursor: default; }
+#lobiOyuncular { display: flex; flex-direction: column; gap: 6px; }
+#lobiOyuncular.takimli { gap: 10px; }
+.takimSutun { --t: #e8453c; border-radius: 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--t) 16%, transparent), rgba(255,255,255,.025) 70%); border: 1px solid color-mix(in srgb, var(--t) 45%, transparent); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.takimSutun.tm { --t: #3a86ff; }
+.tsBaslik { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px; }
+.tsBaslik b { font-family: var(--baslik); letter-spacing: .12em; font-size: 14px; color: color-mix(in srgb, var(--t) 70%, white); }
+.tsBaslik span { font-size: 11px; color: var(--soluk); }
+.tsListe { display: flex; flex-direction: column; gap: 5px; }
+.tsListe .bos { margin: 2px 4px; font-size: 12px; color: var(--soluk); }
+.tsBot { display: flex; align-items: center; gap: 6px; padding: 2px 2px 0; }
+.tsBot span { margin-right: auto; font-size: 12px; color: var(--soluk); font-weight: 600; }
+.tsBot span b { color: #e9eef4; font-size: 14px; margin-left: 4px; }
+.tsBot button { width: 34px; height: 28px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--t) 55%, transparent); background: color-mix(in srgb, var(--t) 22%, #10161d); color: #fff; font: 700 18px/1 var(--govde, system-ui); cursor: pointer; }
+.tsBot button:hover:not(:disabled) { background: color-mix(in srgb, var(--t) 40%, #10161d); }
+.tsBot button:disabled { opacity: .35; cursor: default; }
+.takimDegis { flex: none; width: 26px; height: 24px; border-radius: 6px; border: 1px solid var(--cizgi); background: rgba(255,255,255,.06); color: #dfe6ee; font-size: 13px; cursor: pointer; padding: 0; }
+.takimDegis:hover { background: rgba(255,255,255,.14); }
+.modNot { margin: 0; font-size: 12px; color: var(--soluk); line-height: 1.4; }
+#satirBot[hidden] { display: none; }
 .sec.genis button { flex: 1; }
 .sec button:disabled { cursor: default; }
 .sec.paket { flex-wrap: wrap; background: none; padding: 0; gap: 6px; }
@@ -287,6 +309,8 @@ details summary { cursor: pointer; color: var(--soluk); font-size: 13px; margin-
 .odul span { font-size: 12px; color: var(--soluk); }
 .tabloSilah { height: 14px; vertical-align: middle; }
 #sonucNot { text-align: center; color: var(--soluk); margin: 12px 0 0; }
+#btnSonucLobi { display: block; margin: 10px auto 0; min-width: 200px; }
+#btnSonucLobi[hidden] { display: none; }
 .kucukRenk button { width: 24px; height: 24px; }
 table.skor tr.tk td:first-child { box-shadow: inset 3px 0 #e8453c; }
 table.skor tr.tm td:first-child { box-shadow: inset 3px 0 #3a86ff; }
@@ -308,3 +332,4 @@ table.skor tr.tm td:first-child { box-shadow: inset 3px 0 #3a86ff; }
   #menu { justify-content: flex-start; padding-left: max(5vw, 40px); }
   #menu .menuKutu { background: linear-gradient(160deg, rgba(14, 19, 26, 0.9), rgba(14, 19, 26, 0.78)); backdrop-filter: blur(6px); }
 }
+#secBot button { padding: 6px 8px; }

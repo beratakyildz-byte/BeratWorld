@@ -1,15 +1,16 @@
 // Çağlar Arası · Birinci şahıs silah ve kollar (ayrı sahnede çizilir)
 import * as THREE from 'three';
 import { silahModeli, mat } from './silahModel.js';
+import { ADS } from './nisangah.js';
 import { SILAH } from './silahlar.js';
 import { alevDokusu } from './efekt.js';
 
 // tutuş türüne göre konumlar (kamera uzayı)
 const TUTUS = {
-  tabanca: { hip: [0.13, -0.13, -0.34], ads: 0.36, rot: [0, 0.03, 0], fov: 0.82 },
-  tufek: { hip: [0.14, -0.148, -0.38], ads: 0.3, rot: [0, 0.035, 0], fov: 0.66 },
-  arbalet: { hip: [0.14, -0.16, -0.4], ads: 0.32, rot: [0, 0.03, 0], fov: 0.75 },
-  yay: { hip: [-0.1, -0.05, -0.44], ads: 0.46, rot: [0, 0.08, -0.32] },
+  tabanca: { hip: [0.13, -0.13, -0.34], ads: ADS.tabanca, rot: [0, 0.03, 0], fov: 0.74 },
+  tufek: { hip: [0.14, -0.148, -0.38], ads: ADS.tufek, rot: [0, 0.035, 0], fov: 0.6 },
+  arbalet: { hip: [0.14, -0.16, -0.4], ads: ADS.arbalet, rot: [0, 0.03, 0], fov: 0.7 },
+  yay: { hip: [-0.1, -0.05, -0.44], ads: 0.46, rot: [0, 0.08, -0.32], adsKay: [-0.085, -0.06, 0.06] }, // nişanda yay sol alta kayar: eller hedefi kapatmaz
   kilic: { hip: [0.21, -0.3, -0.44], rot: [0.95, -0.35, -0.65] },
   bicak: { hip: [0.17, -0.19, -0.38], rot: [0.55, -0.3, -0.45] },
   balta: { hip: [0.2, -0.28, -0.38], rot: [1.1, -0.25, -0.35] },
@@ -115,6 +116,8 @@ export class ElSilah {
     this.tanim = SILAH[id];
     this.silah = silahModeli(id);
     this.silah.grup.traverse(o => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+    this.retikul = this.silah.nisangah?.retikul || null;
+    if (this.retikul) { this.retikul.visible = true; this.retikul.material = this.retikul.material.clone(); }
     this.tutus.add(this.silah.grup);
     this.t = TUTUS[this.tanim.tutus] || TUTUS.tufek;
     this.ikinciYumruk = null;
@@ -158,14 +161,20 @@ export class ElSilah {
     const adsVar = t.ads != null;
     const gez = this.silah.gez || 0;
     // nişan alırken yakın düzlemi ileri al: dipçiğin göze yapışık kısmı görünmesin
-    const hedefYakin = this.silah.optik?.yakin || this.silah.adsYakin || (s.tutus === 'tufek' ? 0.27 : 0.11);
+    const N = this.silah.nisangah;
+    let hedefYakin = N?.yakin || this.silah.adsYakin || (s.tutus === 'tufek' ? 0.27 : 0.11);
+    // nişangâhın arka kenarı yakın düzlemin önünde kalsın
+    if (N?.nisanZ != null && adsVar) hedefYakin = Math.min(hedefYakin, t.ads - N.nisanZ - 0.012);
     const yakinD = 0.01 + (adsVar && s.tutus !== 'yay' ? a * (hedefYakin - 0.01) : 0);
-    this.nokta = this.silah.optik ? Math.max(0, (a - 0.75) / 0.25) : 0;
+    this.nokta = 0;
+    // holografik retikül nişan alırken parlar
+    if (this.retikul) this.retikul.material.opacity = 0.3 + 0.7 * Math.min(1, a * 1.4);
     const gorus = 55 * (1 - a * (1 - (t.fov || 1)));
     if (Math.abs(this.kamera.near - yakinD) > 0.002 || Math.abs(this.kamera.fov - gorus) > 0.05) { this.kamera.near = yakinD; this.kamera.fov = gorus; this.kamera.updateProjectionMatrix(); }
     p.set(hip[0] * (adsVar ? h : 1), hip[1] * (adsVar ? h : 1) + (adsVar ? -gez * a : 0), hip[2] * (adsVar ? h : 1) + (adsVar ? -t.ads * a : 0));
+    if (t.adsKay) { p.x += t.adsKay[0] * a; p.y += t.adsKay[1] * a; this.tutus.userData.adsYaw = t.adsKay[2] * a; } else this.tutus.userData.adsYaw = 0;
     r.set(0, 0, 0);
-    this.tutus.rotation.set(t.rot[0] * (adsVar ? h : 1), t.rot[1] * (adsVar ? h : 1), t.rot[2] * (s.tutus === 'yay' ? 1 - a * 0.6 : (adsVar ? h : 1)));
+    this.tutus.rotation.set(t.rot[0] * (adsVar ? h : 1), t.rot[1] * (adsVar ? h : 1) + (this.tutus.userData.adsYaw || 0), t.rot[2] * (s.tutus === 'yay' ? 1 - a * 0.6 : (adsVar ? h : 1)));
     this.tutus.position.set(0, 0, 0);
     // sallanma ve yürüme
     p.x += Math.sin(this.faz) * 0.011 * hb * (1 - a * 0.85) + this.sx * (1 - a * 0.7);
@@ -230,7 +239,7 @@ export class ElSilah {
       const k = d.vurus, hz = k < 0.22 ? k / 0.22 : k < 0.5 ? 1 - (k - 0.22) / 0.28 * 2 : -1 + (k - 0.5) / 0.5;
       const v = Math.max(-1, Math.min(1, hz)); // -1..1 kalkış→vuruş
       const id = this.id;
-      if (id === 'bicak') { tp.z = -Math.max(0, -v) * 0.22 + Math.max(0, v) * 0.05; tr.x += Math.max(0, v) * 0.3; }
+      if (id === 'bicak') { r.y += v * 0.55; tp.x = v * 0.12; tp.z = -Math.max(0, -v) * 0.08; tr.z += -0.5 * Math.abs(Math.min(v, 0)); }
       else if (id === 'balta') { tr.x += v * 1.1; tp.y = v * 0.12; tp.z = -Math.max(0, -v) * 0.15; }
       else if (id === 'kilic') { tr.z += v * 0.9; tr.x += v * 0.6; tp.x = v * 0.12; tp.y = v * 0.06; }
       else if (id === 'pala' || id === 'enerjiKilici') { r.y += v * 0.9; tr.z += -1.2 * Math.abs(Math.min(v, 0)) - 0.3 * Math.max(0, v); tp.x = v * 0.15; }
@@ -293,6 +302,21 @@ export class ElSilah {
     sol.kol.visible = sol.el.visible = !solGizli || s.tutus === 'yumruk';
     if (s.tutus === 'yumruk') { this.kolYerlestir(sol, omuzSol, solEl, null, 'yumruk'); }
     else if (!solGizli) this.kolYerlestir(sol, omuzSol, solEl, g, solSekil, solDon);
+    // nişan alırken parmak boğumları nişangâhın önüne çıkmasın: el, nişangâhın alt kenarının altına iner
+    const ads = d.ads || 0;
+    if (ads > 0.02 && !yakin && s.tutus !== 'yay' && s.tutus !== 'yumruk' && s.tutus !== 'mizrak') {
+      const tavan = (this.silah.nisangah?.altAci ?? -0.035) - 0.014;
+      const k = Math.min(1, ads * 1.6);
+      if (!solGizli) {
+        const [aci, D] = this.elUstAci(sol, solSekil);
+        if (aci > tavan) { solEl.y -= (aci - tavan) * D * k + 0.002 * k; this.kolYerlestir(sol, omuzSol, solEl, g, solSekil, solDon); }
+      }
+      if (s.tutus === 'tabanca') {
+        const sg = this.kollar[0];
+        const [aci, D] = this.elUstAci(sg, sagSekil);
+        if (aci > tavan) { sagEl.y -= (aci - tavan) * D * k + 0.002 * k; this.kolYerlestir(sg, omuzSag, sagEl, g, sagSekil, sagDon); }
+      }
+    }
     sol.bilek.visible = sol.kol.visible;
     const sagGizle = (s.tutus === 'tufek' || s.tutus === 'arbalet') && d.ads > 0.35 && d.doldurma == null && !(d.kurma > 0);
     this.kollar[0].kol.visible = this.kollar[0].el.visible = this.kollar[0].bilek.visible = !sagGizle;
@@ -316,6 +340,25 @@ export class ElSilah {
     k.bilek.quaternion.copy(k.kol.quaternion);
     k.bilek.position.copy(omuz).addScaledVector(d.normalize(), Math.max(0.05, L - 0.085));
     k.bilek.visible = k.kol.visible;
+  }
+
+  // elin ekranda en üstte kalan noktasının açısı (y / uzaklık) ve uzaklığı; kamera kökte, -Z'ye bakar
+  elUstAci(k, sekil) {
+    const g = k.sekil[sekil]; if (!g) return [-1, 1];
+    // elin yeni konumu bu karede verildi: üst nesnelerle birlikte dünya matrisini tazele (yoksa bir önceki kareyi ölçer)
+    g.updateWorldMatrix(true, true);
+    const v = (this._uv ??= new THREE.Vector3());
+    let en = -Infinity, D = 0.3;
+    g.traverse(o => {
+      if (!o.isMesh) return;
+      const pa = o.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i += 2) {
+        v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+        const u = Math.max(0.02, -v.z), a = v.y / u;
+        if (a > en) { en = a; D = u; }
+      }
+    });
+    return [en, D];
   }
 
   gizle(v) { this.gizli = v; }

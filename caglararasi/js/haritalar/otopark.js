@@ -47,7 +47,7 @@ function arabaYap(Y, K, x, z, yon, renk, no, isikListe) {
 }
 
 export default {
-  id: 'otopark', ad: 'Otopark', ozet: 'Loş yer altı otoparkı. Arabalar siper olur, vurulan araba öter. Ortadaki otobüsün çatısına çık.',
+  id: 'otopark', ad: 'Otopark', ozet: 'Loş yer altı otoparkı. Arabalar siper olur, vurulunca farları yanıp söner. Ortadaki otobüsün çatısına çık.',
   renk: '#f2c230',
   kur(grup) {
     const K = [];
@@ -286,13 +286,11 @@ export default {
       dogma: [[-19.5, 0, 9.2], [19.5, 0, 9.2], [-19.5, 0, -9.2], [19.5, 0, -9.2], [-19.6, 0, 2.0], [15.0, 0, 0.0], [-9.5, 0, 0.0], [9.5, 0, 1.0], [0, 0, 9.2], [0, 0, -9.2]],
       takim: { k: [[-19.5, 0, 9.2], [-19.5, 0, -9.2], [-19.6, 0, 2.0], [-14, 0, 9.2], [-14, 0, -9.2]], m: [[19.5, 0, 9.2], [19.5, 0, -9.2], [15.0, 0, 0.0], [14, 0, 9.2], [14, 0, -9.2]] },
       ortam: { tavanli: true, hemi: ['#b9c8d8', '#3b3e44', 0.55], gunes: { renk: '#eaf2ff', guc: 1.1, yon: [4, 30, 6], alan: 26 }, sis: ['#1c2128', 28, 70], arka: '#1c2128', maruz: 1.15 },
-      // vurulan arabanın alarmı
-      vuruldu(kutu, ses) {
+      // vurulan arabanın farları kısa bir an yanıp söner (sessiz)
+      vuruldu(kutu) {
         if (kutu.arac == null) return;
         const a = alarm.get(kutu.arac);
-        if (!a) return;
-        if (a.kalan <= 0) ses?.alarm?.(a.poz);
-        a.kalan = 6;
+        if (a) a.kalan = 1.2;
       },
       guncelle(dt, zaman) {
         for (const a of alarm.values()) {

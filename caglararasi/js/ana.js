@@ -1,6 +1,6 @@
 // Çağlar Arası · Menü ve ekran geçişleri
 import * as O from './oyun.js';
-import { G, ayar, ayarKaydet, RENKLER } from './durum.js';
+import { G, ayar, ayarKaydet, RENKLER, SABIT } from './durum.js';
 import { HATA, kodDuzelt } from './ag.js';
 import { lobiCiz, lobiBagla, sonucCiz } from './lobi.js';
 import * as K from './kural.js';
@@ -19,13 +19,13 @@ G.ui.ekran = (ad) => {
   for (const [k, el] of Object.entries(ekranlar)) el.hidden = k !== ad;
   durakla.hidden = true;
   if (ad === 'lobi') lobiCiz();
-  if (ad === 'sonuc') { sonucCiz(); G.ui.goster(false); clearInterval(sonucZaman); sonucZaman = setInterval(sonucSayac, 250); }
+  if (ad === 'sonuc') { sonucCiz(); G.ui.goster(false); clearInterval(sonucZaman); sonucZaman = setInterval(sonucSayac, 250); $('btnSonucLobi').hidden = !K.evMi(); }
   else clearInterval(sonucZaman);
   if (ad === 'mac') G.ui.goster(true);
 };
 function sonucSayac() {
   const M = G.mac; if (!M) return;
-  const kalan = Math.max(0, 14 - ((performance.now() / 1000) - M.bitisYerel));
+  const kalan = Math.max(0, SABIT.SONUC_SURE - ((performance.now() / 1000) - M.bitisYerel));
   $('sonucNot').textContent = `Lobiye dönülüyor: ${Math.ceil(kalan)}`;
 }
 G.ui.lobiGuncelle = () => { if (G.durum === 'lobi') lobiCiz(); };
@@ -92,6 +92,7 @@ function durakMenusu() {
 }
 $('btnDevam').onclick = () => { durakla.hidden = true; O.kilitle(true); };
 $('btnLobiyeDon').onclick = () => { durakla.hidden = true; K.lobiyeDon(); };
+$('btnSonucLobi').onclick = () => { if (K.evMi() && G.durum === 'sonuc') K.lobiyeDon(); };
 $('btnCik').onclick = () => { O.oyundanCik(); durum(''); };
 const kopyala = async (b, yazi, eski) => { try { await navigator.clipboard.writeText(yazi); b.textContent = 'Kopyalandı ✓'; } catch { b.textContent = yazi; } setTimeout(() => { b.textContent = eski; }, 1800); };
 $('btnKopyala').onclick = () => kopyala($('btnKopyala'), G.ag?.kod || '', 'Kodu kopyala');

@@ -300,6 +300,7 @@ function yakinGuncelle(dt, girdi, s, t, hazir) {
     if (s.tur === 'yumruk' && G.el) G.el.yumrukSira = 1 - (G.el.yumrukSira || 0);
     G.ses?.savur(s.id === 'balta' || s.id === 'pala' || s.id === 'kilic', s.id === 'enerjiKilici');
     F.savurBildir?.(s.id === 'pala' || s.id === 'enerjiKilici' ? 1 : s.id === 'balta' || s.id === 'kilic' ? 2 : 0);
+    F.savurmaIzi?.(s.id, y, S.vurusSure);
   }
 }
 

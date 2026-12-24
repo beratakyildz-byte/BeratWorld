@@ -24,7 +24,7 @@ export const SILAH_AYAR = {
   tabanca: { elSolM: [-0.03, -0.05, 0.01], don: [['y', -90]], boy: 0.22, tut: [0.5, 0.82, 0.71], gez: 0.967, namlu: [0.85, 0] },
   taarruz: { don: [['y', 180]], boy: 0.88, tut: [0.5, 0.71, 0.62], gez: 0.99, namlu: [0.8, 0], elSol: [0.5, 0.69, 0.32] },
   keskin: { don: [['y', 180]], boy: 1.15, tut: [0.5, 0.35, 0.71], gez: 0.88, namlu: [0.68, 0], elSol: [0.5, 0.41, 0.42] },
-  hafifMakineli: { optik: { yakin: 0.43 }, don: [['y', 180]], boy: 0.66, tut: [0.5, 0.6, 0.625], gez: 0.91, namlu: [0.67, 0], elSol: [0.5, 0.66, 0.33] },
+  hafifMakineli: { don: [['y', 180]], boy: 0.66, tut: [0.5, 0.6, 0.625], gez: 0.91, namlu: [0.67, 0], elSol: [0.5, 0.66, 0.33] },
   lazer: { don: [['y', -90]], boy: 0.82, tut: [0.5, 0.47, 0.65], gez: 0.93, namlu: [0.66, 0], elSol: [0.5, 0.39, 0.27] },
   plazma: { elSolM: [-0.03, -0.05, 0.01], don: [], boy: 0.3, tut: [0.5, 0.49, 0.79], gez: 0.97, namlu: [0.73, 0.05] },
   blaster: { elSolM: [-0.03, -0.05, 0.01], don: [['y', -90]], boy: 0.3, tut: [0.5, 0.64, 0.7], gez: 0.97, namlu: [0.71, 0] },

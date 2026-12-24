@@ -3,6 +3,7 @@
 // Dönüş: { grup, namlu, gez (nişan çizgisi yüksekliği), gezZ, elSol, parca:{...} }
 import * as THREE from 'three';
 import { modelVar, sablon } from './modeller.js';
+import { nisangahTak } from './nisangah.js';
 
 const MC = new Map();
 export function mat(renk, o = {}) {
@@ -401,8 +402,8 @@ export function yordamsalModel(id) {
 
 // Hazır (GLB) model varsa onu, yoksa kodla kurulanı döndürür
 export function silahModeli(id) {
-  if (modelVar(id)) return hazirModel(id);
-  return yordamsalModel(id);
+  const m = modelVar(id) ? hazirModel(id) : yordamsalModel(id);
+  return nisangahTak(id, m);
 }
 
 function hazirModel(id) {

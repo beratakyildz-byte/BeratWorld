@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Çağlar Arası</title>
-<meta name="claude:search" content="Çağlar Arası, tarayıcıda oynanan birinci şahıs nişancı (FPS) oyunu. Kılıçtan lazere beş dönemden 24 silahla, oda koduyla bağlanan arkadaşlara ya da botlara karşı Herkes Tek veya 2'ye 2 takım maçları oynanır. Vurulan rakip küçük küp ve üçgen prizma parçalarına ayrılarak patlar, yerde kan izi kalır. Low poly, arena tipi nişancı.">
+<meta name="claude:search" content="Çağlar Arası, tarayıcıda oynanan birinci şahıs nişancı (FPS) oyunu. Kılıçtan lazere beş dönemden 24 silahla, oda koduyla bağlanan arkadaşlara ya da botlara karşı serbest ya da takımlı maçlar oynanır. Vurulan rakip küçük küp ve üçgen prizma parçalarına ayrılarak patlar, yerde kan izi kalır. Low poly, arena tipi nişancı.">
 <meta name="description" content="Tarayıcıda 2–4 kişilik FPS. Oda kur, kodu arkadaşına at; kılıçtan lazere 24 silahla düello yap.">
 <meta name="theme-color" content="#0f1720">
 <link rel="icon" href="onizleme.jpg">
-<link rel="stylesheet" href="stil.css?v=4">
+<link rel="stylesheet" href="stil.css?v=5">
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
 <script src="lib/peerjs.min.js?v=1"></script>
 </head>
@@ -21,6 +21,7 @@
   <div id="kanKenar"></div>
   <div id="durbun" hidden><i></i></div>
   <div id="kirmiziNokta"><i></i></div>
+  <div id="adsNokta"><i></i><b></b></div>
   <div id="hasarYon"></div>
   <div id="nisan"><i class="u"></i><i class="a"></i><i class="s"></i><i class="sg"></i><b></b><em id="nisanHalka"></em></div>
   <div id="vurus"><i></i><i></i><i></i><i></i></div>
@@ -81,12 +82,13 @@
     </header>
     <div class="lobiIc">
       <section class="lobiSol">
-        <h3>OYUNCULAR</h3>
-        <div id="lobiOyuncular"></div>
-        <div class="satir"><span>Bot</span><div class="sec" id="secBot"></div></div>
-        <div class="satir"><span>Bot zorluğu</span><div class="sec" id="secZorluk"></div></div>
         <h3>MOD</h3>
         <div class="sec genis" id="secMod"></div>
+        <p class="modNot" id="modNot"></p>
+        <h3>OYUNCULAR</h3>
+        <div id="lobiOyuncular"></div>
+        <div class="satir" id="satirBot"><span>Bot</span><div class="sec" id="secBot"></div></div>
+        <div class="satir"><span>Bot zorluğu</span><div class="sec" id="secZorluk"></div></div>
         <h3>KURALLAR</h3>
         <div class="satir"><span>Skor sınırı</span><div class="sec" id="secSinir"></div></div>
         <div class="satir"><span>Süre</span><div class="sec" id="secSure"></div></div>
@@ -124,6 +126,7 @@
     <div id="sonucOdul"></div>
     <div id="sonucTablo"></div>
     <p id="sonucNot"></p>
+    <button id="btnSonucLobi" class="btn ana">Lobiye dön</button>
   </div>
 </div>
 
@@ -171,6 +174,6 @@
 
 <div id="yukleniyor" class="katman"><div class="yukKutu"><h1>ÇAĞLAR ARASI</h1><div class="yukCubuk"><i id="yukDolu"></i></div><p id="yukYazi">Yükleniyor…</p></div></div>
 <script>setTimeout(function () { var y = document.getElementById('yukleniyor'); if (y && !window.CA) document.getElementById('yukYazi').textContent = 'Oyun dosyaları yüklenemedi. Sayfayı yenile; olmazsa Chrome ya da Edge ile aç.'; }, 15000);</script>
-<script type="module" src="js/ana.js?v=4"></script>
+<script type="module" src="js/ana.js?v=5"></script>
 </body>
 </html>

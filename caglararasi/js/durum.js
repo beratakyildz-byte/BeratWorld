@@ -12,8 +12,9 @@ export const normal = (v) => { const L = Math.hypot(v[0], v[1], v[2]) || 1; retu
 
 export const RENKLER = ['#ff5d3a', '#2fb6ff', '#7ee04a', '#ffc21f', '#c86bff', '#ff4f9a'];
 export const TAKIM = { k: { ad: 'Kırmızı', renk: '#e8453c' }, m: { ad: 'Mavi', renk: '#3a86ff' } };
-export const BOT_ADLARI = ['Teneke Tarık', 'Demir Dilek', 'Vida Veli', 'Pil Pelin', 'Çip Cemil', 'Somun Sema', 'Kablo Kenan'];
-export const BOT_RENK = ['#9aa6b5', '#e07b39', '#4fc4ad', '#d8cf45', '#8f7bd9', '#d65f8f'];
+export const BOT_ADLARI = ['Teneke Tarık', 'Demir Dilek', 'Vida Veli', 'Pil Pelin', 'Çip Cemil', 'Somun Sema', 'Kablo Kenan', 'Dişli Duru', 'Yay Yavuz', 'Cıvata Ceren'];
+export const BOT_SINIR = { serbest: 7, takim: 4 };
+export const BOT_RENK = ['#9aa6b5', '#e07b39', '#4fc4ad', '#d8cf45', '#8f7bd9', '#d65f8f', '#7fcf5a', '#5ab0e0'];
 export const ZORLUK = {
   kolay: { ad: 'Kolay', sapma: 0.075, tepki: 0.8, donus: 2.4, aralikCarpan: 1.6 },
   orta: { ad: 'Orta', sapma: 0.045, tepki: 0.5, donus: 4.0, aralikCarpan: 1.2 },

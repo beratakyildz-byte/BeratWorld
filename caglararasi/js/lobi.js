@@ -1,6 +1,6 @@
 // Çağlar Arası · Lobi, oda ayarları, silah kartları, maç sonu ekranı
 import * as O from './oyun.js';
-import { G, ayar, TAKIM, ZORLUK } from './durum.js';
+import { G, ayar, TAKIM, ZORLUK, BOT_SINIR } from './durum.js';
 import { SILAH, SILAHLAR, DONEMLER, PAKETLER, paketAyari } from './silahlar.js';
 import { simge } from './silahModel.js';
 import { KARAKTERLER, KARAKTER, portre } from './karakterModel.js';
@@ -77,20 +77,40 @@ export function lobiCiz() {
   // oyuncular
   const liste = [...G.kisiler.values()].sort((a, b) => (a.bot - b.bot) || a.no - b.no);
   const ol = $('lobiOyuncular');
-  ol.innerHTML = liste.map(k => {
-    const t = k.takim ? `<button class="takimRozet t${k.takim}" data-no="${k.no}" ${(kurucu || k.ben) && takimli() ? '' : 'disabled'}>${TAKIM[k.takim].ad}</button>` : '';
+  const takim = takimli();
+  const satir = (k) => {
     const pr = portre(k.kr);
-    return `<div class="oyuncu${k.ben ? ' ben' : ''}">${pr ? `<span class="avatar" style="--r:${kacis(k.renk)}"><img src="${pr}" alt=""></span>` : `<span class="nokta" style="background:${kacis(k.renk)}"></span>`}<b>${kacis(k.ad)}</b>${k.bot ? '<span class="bot">BOT</span>' : ''}${t}<span class="hazirMi ${k.hazir ? 'evet' : ''}">${k.bot ? '' : k.hazir ? 'HAZIR' : 'bekliyor'}</span></div>`;
-  }).join('');
-  ol.querySelectorAll('.takimRozet').forEach(b => b.onclick = () => {
+    const degis = takim && (kurucu || k.ben) ? `<button class="takimDegis" data-no="${k.no}" title="Diğer takıma geçir" aria-label="Diğer takıma geçir">⇄</button>` : '';
+    return `<div class="oyuncu${k.ben ? ' ben' : ''}">${pr ? `<span class="avatar" style="--r:${kacis(takim && k.takim ? TAKIM[k.takim].renk : k.renk)}"><img src="${pr}" alt=""></span>` : `<span class="nokta" style="background:${kacis(k.renk)}"></span>`}<b>${kacis(k.ad)}</b>${k.bot ? '<span class="bot">BOT</span>' : ''}<span class="hazirMi ${k.hazir ? 'evet' : ''}">${k.bot ? '' : k.hazir ? 'HAZIR' : 'bekliyor'}</span>${degis}</div>`;
+  };
+  if (takim) {
+    ol.className = 'takimli';
+    ol.innerHTML = ['k', 'm'].map(t => {
+      const uyeler = liste.filter(k => k.takim === t);
+      const botSay = uyeler.filter(k => k.bot).length;
+      return `<div class="takimSutun t${t}">
+        <div class="tsBaslik"><b>${TAKIM[t].ad.toLocaleUpperCase('tr')} TAKIM</b><span>${uyeler.length} kişi</span></div>
+        <div class="tsListe">${uyeler.map(satir).join('') || '<p class="bos">Boş</p>'}</div>
+        <div class="tsBot"><span>Bot <b>${botSay}</b></span><button data-t="${t}" data-d="-1" ${kurucu && botSay > 0 ? '' : 'disabled'} aria-label="${TAKIM[t].ad} takımdan bot çıkar">−</button><button data-t="${t}" data-d="1" ${kurucu && botSay < BOT_SINIR.takim ? '' : 'disabled'} aria-label="${TAKIM[t].ad} takıma bot ekle">+</button></div>
+      </div>`;
+    }).join('');
+    ol.querySelectorAll('.tsBot button').forEach(b => b.onclick = () => { O.takimBotDegis(b.dataset.t, +b.dataset.d); G.ses?.tik?.(); });
+  } else {
+    ol.className = '';
+    ol.innerHTML = liste.map(satir).join('');
+  }
+  ol.querySelectorAll('.takimDegis').forEach(b => b.onclick = () => {
     const k = G.kisiler.get(+b.dataset.no); if (!k) return;
     const yeni = k.takim === 'k' ? 'm' : 'k';
     if (k.ben && !kurucu) O.takimDegistir(yeni); else O.oyuncuTakimAyarla(k.no, yeni);
+    G.ses?.tik?.();
   });
-  secim($('secBot'), [[0, '0'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], oda.bot, (n) => O.odaAyarla({ bot: n }), !kurucu);
+  $('satirBot').hidden = takim;
+  secim($('secBot'), Array.from({ length: BOT_SINIR.serbest + 1 }, (_, i) => [i, String(i)]), oda.bot, (n) => O.odaAyarla({ bot: n }), !kurucu);
   secim($('secZorluk'), Object.entries(ZORLUK).map(([k, v]) => [k, v.ad]), oda.zorluk, (z) => O.odaAyarla({ zorluk: z }), !kurucu);
   // mod, harita
-  secim($('secMod'), [['tek', 'Herkes Tek'], ['takim', "2'ye 2 Takım"]], oda.mod, (m) => O.odaAyarla({ mod: m, sinir: m === 'takim' ? 30 : 20 }), !kurucu);
+  secim($('secMod'), [['tek', 'Serbest'], ['takim', 'Takımlı']], oda.mod, (m) => { if (m !== oda.mod) O.odaAyarla({ mod: m, sinir: m === 'takim' ? 30 : 20 }); }, !kurucu);
+  $('modNot').textContent = takim ? 'Kırmızı ve Mavi takım. Botları istediğin takıma ekle; ⇄ ile oyuncuyu öbür takıma geçir.' : 'Herkes herkese karşı. Skor sınırına ilk ulaşan kazanır.';
   const hk = $('secHarita');
   const haritalar = [['rastgele', 'Rastgele', 'Her maçta başka harita', '#6b7a8c'], ...Object.values(O.HARITALAR).map(h => [h.id, h.ad, h.ozet, h.renk])];
   hk.innerHTML = haritalar.map(([id, ad, ozet, renk]) => `<button class="haritaKart${oda.harita === id ? ' secili' : ''}${id === 'rastgele' ? ' rastgele' : ''}" data-id="${id}" ${kurucu ? '' : 'disabled'} style="--r:${renk}${id !== 'rastgele' ? `;--g:url('onizleme/${id}.jpg')` : ''}"><b>${kacis(ad)}</b><small>${kacis(ozet)}</small></button>`).join('');

@@ -301,17 +301,6 @@ export class Ses {
     this._ton(h, t, 0.3, 120, 600, { tip: 'sawtooth', ses: 0.15 });
   }
 
-  alarm(poz) {
-    if (!this.ctx) return;
-    const c = this.ctx, t = c.currentTime, h = this._cikis(poz, 0.35);
-    const o = c.createOscillator(); o.type = 'square';
-    for (let i = 0; i < 24; i++) o.frequency.setValueAtTime(i % 2 ? 620 : 880, t + i * 0.25);
-    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.05);
-    g.gain.setValueAtTime(0.25, t + 5.8); g.gain.exponentialRampToValueAtTime(0.0001, t + 6);
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200;
-    o.connect(f); f.connect(g); g.connect(h); o.start(t); o.stop(t + 6.05);
-  }
-
   sicrama(poz = null) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, h = this._cikis(poz, 0.6);

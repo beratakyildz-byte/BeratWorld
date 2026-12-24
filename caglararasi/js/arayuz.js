@@ -20,7 +20,7 @@ export class Arayuz {
     this.ustOrta = $('ustOrta');
     this.odaKutu = $('odaKutu');
     this.ipucuEl = $('ipucu'); this.ipucuT = 0;
-    this.durbunEl = $('durbun'); this.noktaEl = $('kirmiziNokta');
+    this.durbunEl = $('durbun'); this.noktaEl = $('kirmiziNokta'); this.adsNoktaEl = $('adsNokta');
     this.geriSayimEl = $('geriSayim');
     this.donanimEl = $('donanimPanel'); this.imlec = $('sanalImlec');
     this.sohbetAkis = $('sohbetAkis'); this.sohbetKutu = $('sohbetKutu'); this.sohbetGir = $('sohbetGir');
@@ -32,9 +32,10 @@ export class Arayuz {
   _ayni(anahtar, deger) { if (this._son[anahtar] === deger) return true; this._son[anahtar] = deger; return false; }
 
   nisanRengi(r) { document.documentElement.style.setProperty('--nisan', r); }
-  nisangah(acik, aralik, yakin) {
+  nisangah(acik, aralik, yakin, menzilde = false) {
     this.nisan.style.opacity = acik ? 1 : 0;
     this.nisan.classList.toggle('yakin', !!yakin);
+    this.nisan.classList.toggle('menzilde', !!menzilde);
     const g = 4 + aralik;
     const [u, a, s, sg] = this.nisanParca;
     u.style.top = (-g - 9) + 'px'; a.style.top = g + 'px'; s.style.left = (-g - 9) + 'px'; sg.style.left = g + 'px';
@@ -118,6 +119,7 @@ export class Arayuz {
   }
   macSonu() { }
 
+  adsNokta(v) { const o = v.toFixed(2); if (this._adsO !== o) { this._adsO = o; this.adsNoktaEl.style.opacity = o; } }
   nokta(v) { const o = v.toFixed(2); if (this._noktaO !== o) { this._noktaO = o; this.noktaEl.style.opacity = o; this.hud.classList.toggle('noktada', v > 0.5); } }
   durbun(v) { if (!this._ayni('durbun', v)) this.durbunEl.hidden = !v; this.hud.classList.toggle('durbunde', !!v); }
 

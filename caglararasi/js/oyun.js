@@ -1,7 +1,7 @@
 // Çağlar Arası · Oyun çekirdeği: çizim, harita yükleme, oyuncular, ağ mesajları, kamera, HUD, akış
 import * as THREE from 'three';
 import * as D from './dunya.js';
-import { G, SABIT, ayar, ayarKaydet, simdi, r2, r3, kenet, aciFark, sayiMi, diziMi, ileriYon, normal, TAKIM, RENKLER } from './durum.js';
+import { G, SABIT, ayar, ayarKaydet, simdi, r2, r3, kenet, aciFark, sayiMi, diziMi, ileriYon, normal, TAKIM, RENKLER, BOT_SINIR } from './durum.js';
 import { SILAH, SILAHLAR, silahNo, acikSilahlar } from './silahlar.js';
 import { Efektler } from './efekt.js';
 import { Ses } from './ses.js';
@@ -276,6 +276,13 @@ export function yakinGorsel(m) {
   if (!k?.model?.visible) return;
   k.model.userData.vurus(m.t | 0);
   ses.savur(m.t === 2, SILAH[k.silah]?.id === 'enerjiKilici');
+  // rakibin savurma izi: erişimini o da görsün
+  const y = SILAH[k.silah]?.yakin;
+  if (y && !k.ben) {
+    const sure = Math.max(0.3, Math.min(0.7, y.aralik * 0.95));
+    const gp = k.gp && k.gp.y > -50 ? k.gp : { x: k.poz[0], y: k.poz[1], z: k.poz[2], yaw: k.yaw, pitch: k.pitch };
+    efekt.savurma({ goz: [gp.x, gp.y + (k.egik ? 1.0 : 1.6), gp.z], ayak: [gp.x, gp.y, gp.z], yaw: gp.yaw, pitch: gp.pitch || 0, id: k.silah, y, bekle: sure * 0.2, sure: sure * 0.3 });
+  }
 }
 
 export function yakinIsabetGorsel(m) {
@@ -359,7 +366,7 @@ function konukAl(m) {
     case 'd': dogusUygula(m); break;
     case 'sk': skorUygula(m); break;
     case 'geldi':
-      if (!G.kisiler.has(m.no)) { const k = kisiYap(m.no, temizAd(m.ad), m.renk, m.bot, false, m.kr); k.takim = m.tk || null; k.hazir = !!m.bot; if (!m.bot) ui.ipucu(`${k.ad} odaya katıldı`); }
+      if (!G.kisiler.has(m.no)) { const k = kisiYap(m.no, temizAd(m.ad), m.renk, m.bot, false, m.kr); k.takim = m.tk || null; k.hazir = !!m.bot; k.model?.userData.renkAyarla(gorunenRenk(k)); if (!m.bot) ui.ipucu(`${k.ad} odaya katıldı`); }
       G.ui.lobiGuncelle?.();
       break;
     case 'gitti': { const k = G.kisiler.get(m.no); if (k) { if (!k.bot) ui.ipucu(`${k.ad} ayrıldı`); kisiSil(m.no); } G.ui.lobiGuncelle?.(); break; }
@@ -503,7 +510,7 @@ export { HAZIR_MESAJ };
 // ---------- yerel oyuncu: hareket ----------
 const ADIM = 1 / 120;
 let birikim = 0, geriPitch = 0, geriYaw = 0, gozY = 1.62, gozOfset = 0, inis = 0, kafaFaz = 0, adimM = 0;
-let gorunenCan = 100, kalpT = 0, hasarSarsinti = 0, olumDurum = null, gonderT = 0;
+let gorunenCan = 100, kalpT = 0, kalpSay = 0, hasarSarsinti = 0, olumDurum = null, gonderT = 0;
 
 function yerelGirdi() {
   const k = G.ben;
@@ -652,6 +659,8 @@ silahBagla({
     if (G.rol === 'konuk') { if (h.length) G.ag.yay({ k: 'y', s: id === 'dipcik' ? -1 : silahNo(id), h }); }
     else if (h.length) K.yakinUygula(b, id, y, h);
   },
+  // savurma izi: vuruş evresiyle (kalkıştan sonra) aynı anda süpürülür
+  savurmaIzi(id, y, sure) { const b = G.ben; efekt.savurma({ goz: goz(), ayak: b.yerde ? b.poz.slice() : null, yaw: b.yaw, pitch: b.pitch, id, y, bekle: sure * 0.2, sure: sure * 0.3 }); },
   savurBildir(t) { if (G.rol === 'konuk') G.ag.yay({ k: 'ys', t }); else K.yay({ k: 'ys', no: G.ben.no, t }); },
   sarjBildir(v) { G.ben.sarjiyor = v; if (G.rol === 'konuk') G.ag.yay({ k: 'rs', v: v ? 1 : 0 }); else K.yay({ k: 'rs', no: G.ben.no, v: v ? 1 : 0 }); if (!v) efekt.sarjBitir('ben'); },
   doldurBildir() { if (G.rol === 'konuk') G.ag.yay({ k: 'dl' }); else K.yay({ k: 'dl', no: G.ben.no }); },
@@ -768,20 +777,38 @@ function fovAyarla(yatay) {
 }
 
 // ---------- HUD ----------
+// yakın dövüşte önümüzde erişim içinde bir rakip var mı (vuruş testinin aynısı)
+function menzildeMi(y) {
+  const b = G.ben, o = goz(), f = ileriYon(b.yaw, b.pitch);
+  for (const k of G.kisiler.values()) {
+    if (k.ben || !k.canli || !K.dusmanMi(b, k)) continue;
+    const c = [k.gp.x, k.gp.y + 0.95, k.gp.z];
+    const d = [c[0] - o[0], c[1] - o[1], c[2] - o[2]], L = Math.hypot(...d);
+    if (L > y.menzil + 0.45) continue;
+    const cosA = (d[0] * f[0] + d[1] * f[1] + d[2] * f[2]) / (L || 1);
+    if (L > 1.1 && Math.acos(kenet(cosA, -1, 1)) > y.aci + 0.3) continue;
+    if (D.gorusVar(o, c)) return true;
+  }
+  return false;
+}
 function hudGuncelle(dt) {
   const b = G.ben, M = G.mac;
   if (!b || !M) return;
   gorunenCan += (Math.max(0, b.can) - gorunenCan) * Math.min(1, dt * 6);
   ui.can(b.canli ? gorunenCan : 45);
   ses.setCan(b.canli ? gorunenCan : 100);
-  if (b.canli && b.can < 38) { kalpT -= dt; if (kalpT <= 0) { kalpT = 0.85; ses.kalp(); } } else kalpT = 0;
+  // can düşünce yalnızca üç kalp atışı (sürekli tekrar etmez)
+  if (b.canli && b.can < 38) { if (kalpSay < 3) { kalpT -= dt; if (kalpT <= 0) { kalpT = 0.85; kalpSay++; ses.kalp(); } } } else if (!b.canli || b.can > 55) { kalpT = 0; kalpSay = 0; }
   const s = SILAH[S.id];
   const yakin = s && (s.tur === 'yakin' || s.tur === 'yumruk');
   const px = Math.tan(dagilma()) / Math.tan(kamera.fov * Math.PI / 360) * (innerHeight / 2);
-  ui.nisangah(b.canli && M.basladi && S.ads < 0.55 && S.kos < 0.5, yakin ? 2 : Math.min(60, px + el.geri * 6), yakin);
+  ui.nisangah(b.canli && M.basladi && S.ads < 0.55 && S.kos < 0.5, yakin ? 2 : Math.min(60, px + el.geri * 6), yakin, yakin && s.yakin && menzildeMi(s.yakin));
   ui.mermi(hudBilgi());
   const durbun = b.canli && s?.durbun && S.ads > 0.9;
   ui.durbun(durbun); el.gizle(durbun); ui.nokta(b.canli && !durbun ? (el.nokta || 0) : 0);
+  // yay ve mızrağın nişangâhı yok: nişan alırken ortada nokta ve ince halka
+  const nisansiz = s && (s.tutus === 'yay' || s.tutus === 'mizrak');
+  ui.adsNokta(b.canli && M.basladi && nisansiz ? Math.max(0, Math.min(1, (S.ads - 0.35) / 0.4)) : 0);
   // skor ve süre
   const kalan = Math.max(0, M.sonZ - (G.rol === 'konuk' ? simdi() + (G.ofs ?? 0) : G.Z));
   const takim = K.takimli();
@@ -965,7 +992,7 @@ function boyutla() {
 addEventListener('resize', boyutla);
 
 // ---------- lobi ve maç akışı ----------
-const varsayilanOda = () => ({ mod: 'tek', harita: 'rastgele', donemler: ['yakin', 'ilkel', 'ikinci', 'modern', 'uzay'], kapali: [], sinir: 20, sure: 10, dostAtesi: false, bot: 0, zorluk: 'orta', paket: 'kaos' });
+const varsayilanOda = () => ({ mod: 'tek', botK: 1, botM: 2, harita: 'rastgele', donemler: ['yakin', 'ilkel', 'ikinci', 'modern', 'uzay'], kapali: [], sinir: 20, sure: 10, dostAtesi: false, bot: 0, zorluk: 'orta', paket: 'kaos' });
 
 export function lobiGonder() {
   if (G.rol === 'ev') {
@@ -988,9 +1015,15 @@ function lobiUygula(m) {
 
 export function odaAyarla(yama) {
   if (!K.evMi()) return;
+  const eskiMod = G.oda.mod;
   Object.assign(G.oda, yama);
-  if ('mod' in yama) { K.takimlariDengele(); for (const k of G.kisiler.values()) k.model?.userData.renkAyarla(gorunenRenk(k)); }
-  if ('bot' in yama) K.botlariAyarla(G.oda.bot);
+  if ('mod' in yama && yama.mod !== eskiMod) {
+    for (const k of G.kisiler.values()) if (k.bot) k.takim = null;
+    K.takimlariDengele(true);
+    if (K.takimli()) K.takimBotlariHesapla();
+    K.botlariEsitle();
+    for (const k of G.kisiler.values()) k.model?.userData.renkAyarla(gorunenRenk(k));
+  } else if ('bot' in yama || 'botK' in yama || 'botM' in yama) K.botlariEsitle();
   ayar.oda = { ...G.oda }; ayarKaydet();
   lobiGonder();
 }
@@ -1001,6 +1034,9 @@ export function lobiyeGec() {
   efekt.sarjBitir('ben');
   ui.goster(false); ui.olum(false); ui.macSonu(false);
   if (document.pointerLockElement) document.exitPointerLock();
+  G.mermiler.temizle();
+  // maçtan dönünce vitrin sahnesini yeniden kur (kan ve parçalar temizlenir)
+  if (!vitrin && karakterVar('k_kahraman')) { if (G.haritaId === 'otopark') haritaYukle('otopark'); vitrinKur(); }
   G.ui.ekran?.('lobi');
   lobiGonder();
 }
@@ -1063,7 +1099,24 @@ export function karakterSec(kr) {
   else lobiGonder();
   G.ui.lobiGuncelle?.();
 }
-export function oyuncuTakimAyarla(no, t) { if (!K.evMi()) return; const k = G.kisiler.get(no); if (k) { k.takim = t; k.model?.userData.renkAyarla(gorunenRenk(k)); lobiGonder(); } }
+export function oyuncuTakimAyarla(no, t) {
+  if (!K.evMi() || !K.takimli() || (t !== 'k' && t !== 'm')) return;
+  const k = G.kisiler.get(no); if (!k) return;
+  if (k.bot) {
+    const say = [...G.kisiler.values()].filter(x => x.bot && x.takim === t).length;
+    if (say >= BOT_SINIR.takim) return;
+  }
+  k.takim = t; k.model?.userData.renkAyarla(gorunenRenk(k));
+  if (k.bot) { const b = [...G.kisiler.values()].filter(x => x.bot); G.oda.botK = b.filter(x => x.takim === 'k').length; G.oda.botM = b.filter(x => x.takim === 'm').length; ayar.oda = { ...G.oda }; ayarKaydet(); }
+  lobiGonder();
+}
+// takımlı modda bir takıma bot ekle (+1) ya da çıkar (-1)
+export function takimBotDegis(t, d) {
+  if (!K.evMi() || !K.takimli()) return;
+  const a = t === 'k' ? 'botK' : 'botM';
+  const n = Math.max(0, Math.min(BOT_SINIR.takim, (G.oda[a] | 0) + d));
+  if (n !== G.oda[a]) odaAyarla({ [a]: n });
+}
 
 // ---------- ağ ----------
 const agIsleyici = {
@@ -1113,9 +1166,10 @@ export function tekBaslat() {
   G.rol = 'tek'; G.ag = null;
   G.oda = { ...varsayilanOda(), bot: 3, ...(ayar.oda || {}), mod: (ayar.oda?.mod === 'takim' ? 'takim' : 'tek') };
   if (G.oda.bot < 1) G.oda.bot = 3;
+  if (G.oda.mod === 'takim' && !(G.oda.botK + G.oda.botM)) { G.oda.botK = 1; G.oda.botM = 2; }
   benOlustur(0);
-  K.takimlariDengele();
-  K.botlariAyarla(G.oda.bot);
+  K.takimlariDengele(true);
+  K.botlariEsitle();
   lobiyeGec();
 }
 
@@ -1127,9 +1181,10 @@ export async function odaKur() {
   G.ag = a; G.rol = 'ev';
   G.oda = { ...varsayilanOda(), ...(ayar.oda || {}) };
   if (G.oda.bot > 3) G.oda.bot = 0;
+  if ((G.oda.botK | 0) + (G.oda.botM | 0) > 3) { G.oda.botK = 0; G.oda.botM = 0; }
   benOlustur(0);
-  K.takimlariDengele();
-  K.botlariAyarla(G.oda.bot);
+  K.takimlariDengele(true);
+  K.botlariEsitle();
   lobiyeGec();
   return a.kod;
 }
