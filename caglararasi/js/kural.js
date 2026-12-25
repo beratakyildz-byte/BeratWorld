@@ -500,7 +500,7 @@ export function evAl(m, no) {
     case 'kr': if (typeof m.kr === 'string') { karakterDegis(k, m.kr); lobiGonder(); } break;
     case 'tk': if (takimSecimli() && G.durum === 'lobi' && (m.t === 'k' || m.t === 'm')) { k.takim = m.t; k.model?.userData.renkAyarla(TAKIM[m.t].renk); lobiGonder(); } break;
     case 'ss': if (typeof m.m === 'string') { const t = m.m.slice(0, 80); yay({ k: 'ss', no, m: t }); sohbetGoster(no, t); } break;
-    case 'nb': case 'kl': G.mod?.mesaj(k, m); break;
+    case 'nb': case 'kl': case 'nr': case 'fl': G.mod?.mesaj(k, m); break;
     case 'tkO': { const r = oyundaTakimDegis(k, m.t); if (r) gonder(no, { k: 'bilgi', m: r }); break; }
   }
 }

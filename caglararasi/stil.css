@@ -459,3 +459,7 @@ body.mobil #olumKisayol { display: none; }
 body.mobil #olumEkrani h2 { font-size: 30px; }
 body.mobil #olumSayac { font-size: 40px; }
 body.mobil #olumEkrani img, body.mobil #olumYazi img { max-height: 40px; }
+#flasPerde { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #fff 0%, #fffdf3 55%, #f3f0e6 100%); z-index: 5; pointer-events: none; }
+#flasPerde[hidden] { display: none; }
+.dkDugme[data-id="flas"].hazir { background: rgba(255,236,150,calc(var(--dkOpak, .75) * .7)); color: #2a2100; border-color: #fff3b0; }
+.dkDugme[data-id="donus"] { background: rgba(79,209,165,calc(var(--dkOpak, .75) * .55)); }

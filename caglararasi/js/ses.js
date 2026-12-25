@@ -149,6 +149,21 @@ export class Ses {
     for (let k = 0; k < 5; k++) { const tt = t + 0.5 + R() * 1.2; this._ton(h, tt, 0.06, 1300 + R() * 900, 500, { ses: 0.05, atak: 0.002 }); }
   }
 
+  // saklambaç flaşı: keskin çatlama + kısa parlak "pop" ve tıslama
+  flas(poz) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, h = this._cikis(poz, 1.3);
+    this._gurultu(h, t, 0.05, { tip: 'highpass', f: 1800, ses: 1, atak: 0.0005 });
+    this._gurultu(h, t, 0.35, { tip: 'bandpass', f: 3200, f2: 900, q: 0.7, ses: 0.45, atak: 0.002 });
+    this._ton(h, t, 0.12, 320, 90, { ses: 0.5, atak: 0.001 });
+  }
+  // gözü kamaşan arayanın kulağında çınlama
+  cinlama(guc = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, h = this._cikis(null, 0.5 * guc);
+    this._ton(h, t + 0.05, 1.2 + guc * 1.6, 3600, 3550, { ses: 0.22, atak: 0.05 });
+  }
+
   // vuruş onayı: kısa çıtırtı + etli tok ses + işaret tınısı (kafada parlak "dink")
   vurus(kafa) {
     if (!this.ctx) return;

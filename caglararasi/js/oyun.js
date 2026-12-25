@@ -232,7 +232,7 @@ export function olumUygula(m) {
     olumDurum = { t0: simdi(), katil: kt && kt !== kb ? kt.no : null, poz: m.p.slice(), kafa: !!m.kf, kamBas: kamera.position.clone(), sure: SABIT.OLUM_SURE };
     ui.olum(true, kt && kt !== kb ? kt.ad : null, !!m.kf, SABIT.OLUM_SURE, silahId);
     ui.olumBaslik(modDurum().id === 'salgin' && modDurum().faz === 'salgin' && kb.takim === 'm' ? 'ENFEKTE OLDUN' : 'VURULDUN');
-    ui.olumNot(modDurum().izle ? 'Tur bitene kadar izleyicisin' : null);
+    ui.olumNot(izleyiciMi(kb) ? 'Tur bitene kadar izleyicisin' : null);
     ui.olumKisayol(kisayolYazi());
     tus.clear(); solBasili = sagBasili = false;
     sarjIptalYerel();
@@ -424,7 +424,7 @@ export function modOlayUygula(o) {
       break;
     case 'turBasla': ui.duyuru(`${o.tur}. TUR`, modDurum().id === 'saklambac' ? (ben?.takim === 'k' ? 'ARAYANSIN · GÖZLERİN KAPALI' : 'SAKLANANSIN · BİR EŞYAYA DÖNÜŞ') : 'HAZIR OL'); ses.gerisayim?.(false); break;
     case 'turBaslat': ui.duyuru('BAŞLA!'); ses.gerisayim?.(true); break;
-    case 'av': ui.duyuru('AV BAŞLADI', ben?.takim === 'k' ? 'SAKLANANLARI BUL' : 'KIMILDAMA'); ses.gerisayim?.(true); break;
+    case 'av': ui.duyuru('AV BAŞLADI', ben?.takim === 'k' ? 'SAKLANANLARI BUL' : 'SAKLAN · YAKALANIRSAN FLAŞLA KAÇ'); ses.gerisayim?.(true); break;
     case 'turBit': {
       const d = modDurum();
       const t = o.kazanan === 'k' || o.kazanan === 'm' ? takimBilgi(o.kazanan).ad.toLocaleUpperCase('tr') : null;
@@ -442,7 +442,8 @@ export function modOlayUygula(o) {
       if (ben && o.no === ben.no) { ui.duyuru('ENFEKTE OLDUN', 'ŞİMDİ SEN AVLA'); if (olumDurum) olumDurum.sure = 1.2; }
       else ui.ipucu(`${ad(o.no)} enfekte oldu`, 2);
       break;
-    case 'ceza': if (ben && o.no === ben.no) { ui.ipucu(`Yanlış eşya! −${o.n} can`, 1.4); ui.kanFlas(); } break;
+    case 'bos': if (ben && o.no === ben.no) ui.ipucu('Gerçek eşya: içinde kimse yok', 1.1); break;
+    case 'flas': flasUygula(o); break;
   }
 }
 
@@ -514,7 +515,7 @@ export const dokunApi = {
     const b = G.ben;
     if (!b?.canli || duraklatildi || G.durum !== 'mac') return;
     const durbun = S.ads > 0.85 && SILAH[S.id]?.durbun;
-    const k = 0.0052 * (ayar.dokunHas || 1) * (S.ads > 0.5 ? ayar.adsHas : 1) * (durbun ? 0.35 : 1);
+    const k = 0.0052 * (ayar.dokunHas || 1) * (S.ads > 0.5 ? ayar.adsHas : 1) * (durbun ? 0.35 : 1) * (1 - 0.7 * sersem());
     b.yaw -= dx * k;
     b.pitch = kenet(b.pitch - dy * k * (ayar.ters ? -1 : 1), -1.52, 1.52);
     el.sallaEkle(dx * 0.5, dy * 0.5);
@@ -523,9 +524,12 @@ export const dokunApi = {
   nisan() { nisanAcik = !nisanAcik; sagBasili = nisanAcik; if (nisanAcik) kenar.sagBas = true; },
   nisanAcik: () => nisanAcik,
   tus(kod, v) { dispatchEvent(new KeyboardEvent(v ? 'keydown' : 'keyup', { code: kod, key: kod })); },
-  izleSonraki() { if (G.ben && !G.ben.canli && modDurum().izle) izleSonraki(); },
+  izleSonraki() { if (G.ben && !G.ben.canli && izleyiciMi(G.ben)) izleSonraki(); },
   saklanan: () => modDurum().id === 'saklambac' && G.ben?.takim === 'm' && !!G.ben?.canli,
   esyada: () => !!G.ben?.nesne,
+  silahsiz: () => silahsizMi(G.ben),
+  flasYazi: () => { const k = flasKalan(); return k == null ? 'FLAŞ' : k > 0 ? `FLAŞ ${Math.ceil(k)}` : 'FLAŞ'; },
+  flasHazir: () => modDurum().faz === 'av' && flasKalan() === 0,
   silahSecilebilir: () => silahSecilebilir(),
   takimSecimli: () => K.takimSecimli(),
   yakinAd: () => SILAH[S.id]?.tur === 'yakin' ? 'VUR' : 'DİPÇİK',
@@ -558,6 +562,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') nesneyeDonus();
   if (e.code === 'KeyF') kilitDegis();
   if (e.code === 'KeyB') silahMenusu();
+  if (e.code === 'KeyG') flasAt();
+  if (e.code === 'KeyR' && saklananMi()) rastgeleEsya();
   if (e.code === 'KeyM') oyundaTakim();
 });
 // saklambaç: bakılan eşyaya dönüş (E) ve yerinde kilitlenme (F)
@@ -593,7 +599,7 @@ addEventListener('mousemove', (e) => {
   const b = G.ben;
   if (!b || !b.canli) return;
   const durbun = S.ads > 0.85 && SILAH[S.id]?.durbun;
-  const k = 0.0022 * ayar.has * (S.ads > 0.5 ? ayar.adsHas : 1) * (durbun ? 0.35 : 1);
+  const k = 0.0022 * ayar.has * (S.ads > 0.5 ? ayar.adsHas : 1) * (durbun ? 0.35 : 1) * (1 - 0.7 * sersem());
   b.yaw -= e.movementX * k;
   b.pitch = kenet(b.pitch - e.movementY * k * (ayar.ters ? -1 : 1), -1.52, 1.52);
   el.sallaEkle(e.movementX, e.movementY);
@@ -603,7 +609,7 @@ tuval.addEventListener('mousedown', (e) => {
   if (!kilitli && !kilitsiz) { kilitle(true); return; }
   if (duraklatildi) return;
   if (sanalImlecAcik()) { if (e.button === 0) ui.imlecTikla(); return; }
-  if (e.button === 0 && G.ben && !G.ben.canli && modDurum().izle) { izleSonraki(); return; }
+  if (e.button === 0 && G.ben && !G.ben.canli && izleyiciMi(G.ben)) { izleSonraki(); return; }
   if (e.button === 0) { solBasili = true; kenar.solBas = true; }
   if (e.button === 2) { sagBasili = true; kenar.sagBas = true; }
 });
@@ -683,6 +689,8 @@ let gorunenCan = 100, kalpT = 0, kalpSay = 0, hasarSarsinti = 0, olumDurum = nul
 
 function yerelGirdi() {
   const k = G.ben;
+  // kilitli eşya: yürümeye başlayınca kilit kendiliğinden açılır (yer değiştirmek için F'ye gerek yok)
+  if (k.nesne && k.kilit && !donukMu(k) && (ileriTus() || ['KeyS', 'KeyA', 'KeyD', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(t => tus.has(t)) || Math.hypot(analog.x, analog.y) > 0.3)) kilitDegis();
   if (donukMu(k) || (k.nesne && k.kilit)) { k.istek = [0, 0, 0]; k.kosuyor = false; return; }
   const kos = tus.has('ShiftLeft') || tus.has('ShiftRight');
   const egikIstek = !k.nesne && (tus.has('KeyC') || tus.has('ControlLeft'));
@@ -712,7 +720,7 @@ function yerelGirdi() {
   const ileriGit = ileriTus() || (joy && fz < -0.75);
   k.kosuyor = (kos || (joy && am > 0.93)) && ileriGit && !k.egik && S.ads < 0.3 && !sagBasili && S.kosBekle <= 0;
   const carpan = (s?.hiz || 1) * (S.ads > 0.5 ? (s?.durbun ? 0.5 : 0.65) : 1) * (joy && !k.kosuyor ? Math.max(0.45, am) : 1);
-  const hedefHiz = (k.egik ? SABIT.HIZ_EGIK : k.kosuyor ? SABIT.HIZ_KOS * carpan : SABIT.HIZ_YURU * carpan) * modHiz(k);
+  const hedefHiz = (k.egik ? SABIT.HIZ_EGIK : k.kosuyor ? SABIT.HIZ_KOS * carpan : SABIT.HIZ_YURU * carpan) * modHiz(k) * (1 - 0.65 * sersem());
   k.istek = [wx, wz, (fx || fz) ? hedefHiz : 0];
   const su = D.bolgede(k.poz[0], k.poz[1] + 0.6, k.poz[2], 'su');
   if (tus.has('Space')) {
@@ -952,7 +960,7 @@ function kameraGuncelle(dt) {
   } else if (b.canli || !olumDurum) {
     kamera.position.set(b.poz[0], b.poz[1] + gozY + gozOfset - inis + salla, b.poz[2]);
     kamera.rotation.set(b.pitch + geriPitch, b.yaw + geriYaw, b.kayma > 0 ? 0.06 : 0);
-  } else if (modDurum().izle && simdi() - olumDurum.t0 > 2.2 && izleKamera(dt)) {
+  } else if (izleyiciMi(b) && simdi() - olumDurum.t0 > 2.2 && izleKamera(dt)) {
     // izleyici: tur bitene kadar canlı bir oyuncuyu arkasından izle
   } else {
     const od = olumDurum, t = simdi() - od.t0;
@@ -980,6 +988,54 @@ function kameraGuncelle(dt) {
   kamera.getWorldDirection(_f);
   ses.dinleyici(kamera.position, _f);
 }
+// ---------- saklambaç: flaş (G), rastgele eşya (R), izleyici ----------
+const saklananMi = () => modDurum().id === 'saklambac' && G.ben?.takim === 'm' && !!G.ben?.canli && !!G.mac?.basladi;
+export function flasKalan() {
+  const b = G.ben, hz = modDurum().fh?.[b?.no];
+  return hz == null ? null : Math.max(0, hz - zSimdi());
+}
+function flasAt() {
+  if (!saklananMi()) return;
+  if (modDurum().faz !== 'av') { ui.ipucu('Flaş av başlayınca kullanılabilir', 1.4); return; }
+  const k = flasKalan();
+  if (k > 0) { ui.ipucu(`Flaş ${Math.ceil(k)} sn sonra hazır`, 1.2); return; }
+  const m = { k: 'fl' };
+  if (K.evMi()) G.mod?.mesaj(G.ben, m); else G.ag?.yay(m);
+}
+function rastgeleEsya() {
+  const f = modDurum().faz;
+  if (f !== 'hazirlik' && f !== 'av') return;
+  const m = { k: 'nr' };
+  if (K.evMi()) G.mod?.mesaj(G.ben, m); else G.ag?.yay(m);
+  ses.tik?.();
+}
+// arayanlar saklambaçta av sırasında yeniden doğar: onlar izleyici değil
+function izleyiciMi(k) {
+  const d = modDurum();
+  return !!d.izle && !(d.id === 'saklambac' && k?.takim === 'k' && d.faz === 'av');
+}
+// flaş patladı: görsel + ses; arayan ben isem ve flaşı görüyorsam gözüm kamaşır ve sersemlerim
+let flasEtki = null;
+const sersem = () => { if (!flasEtki) return 0; const t = simdi() - flasEtki.t0; return t > flasEtki.sersem ? 0 : flasEtki.guc * (1 - t / flasEtki.sersem); };
+function flasUygula(o) {
+  const p = o.p, kisi = G.kisiler.get(o.no);
+  efekt.flasPatlat?.(p);
+  ses.flas?.(p);
+  if (kisi) { kisi.kacisBitis = simdi() + 3.5; kisi.kilit = false; }
+  const b = G.ben;
+  if (b && o.no === b.no) { b.kilit = false; ui.duyuru('FLAŞ!', 'KAÇ!'); return; }
+  if (!b?.canli || b.takim !== 'k') return;
+  const goz = kamera.position.toArray();
+  const dx = p[0] - goz[0], dy = p[1] - goz[1], dz = p[2] - goz[2], d = Math.hypot(dx, dy, dz);
+  if (d > 12) return;
+  const hm = D.isinHarita(goz, [dx / d, dy / d, dz / d], d - 0.3);
+  if (hm) return; // arada duvar var
+  const f = kamera.getWorldDirection(_f), bakis = (f.x * dx + f.y * dy + f.z * dz) / d;
+  const guc = Math.min(1, (bakis > 0.2 ? 1 : 0.45) * (1.15 - d / 12));
+  flasEtki = { t0: simdi(), guc, kor: 0.8 + 2.8 * guc, sersem: 1 + 2.2 * guc };
+  ses.cinlama?.(guc);
+}
+
 // ---------- oyun içi kısayollar: silah menüsü (B), takım değiştir (M) ----------
 export function silahSecilebilir() {
   const b = G.ben;
@@ -1106,9 +1162,11 @@ function modIpucuYazi(b) {
       if (d.faz !== 'hazirlik' && d.faz !== 'av') return '';
       const bak = G.nesneAlani.bakilan(kamera.position.toArray(), kamera.getWorldDirection(_f).toArray(), b.nesne ? 8 : 5.5);
       const e = bak ? `<kbd>E</kbd> ${NESNE_TIPLERI[bak.tip].ad} ol` : `<kbd>E</kbd> bir eşyaya bakıp dönüş`;
-      return `${e} · <kbd>F</kbd> ${b.kilit ? 'kilidi aç (KİLİTLİ)' : 'kilitle'}${b.nesne ? ` · şu an: ${NESNE_TIPLERI[b.nesne.t].ad}` : ''}`;
+      const fk = flasKalan();
+      const fl = d.faz === 'av' ? ` · <kbd>G</kbd> flaş${fk > 0 ? ` (${Math.ceil(fk)} sn)` : ' HAZIR'}` : '';
+      return `${e} · <kbd>R</kbd> başka eşya · <kbd>F</kbd> ${b.kilit ? 'kilitli (yürüyünce açılır)' : 'kilitle'}${fl}${b.nesne ? ` · şu an: ${NESNE_TIPLERI[b.nesne.t].ad}` : ''}`;
     }
-    return d.faz === 'av' ? 'Şüpheli eşyaya ateş et · yanlış eşya: −10 can' : '';
+    return d.faz === 'av' ? 'Şüpheli eşyaya ateş et · saklananlar flaş patlatabilir' : '';
   }
   if (d.id === 'salgin' && b.takim === 'k') return 'Bıçakla yakala · %15 daha hızlısın · ölürsen yeniden doğarsın';
   if (d.id === 'salgin' && d.faz === 'bekle') return 'Dağıl ve iyi bir yer bul: salgın birazdan başlıyor';
@@ -1148,6 +1206,10 @@ function hudGuncelle(dt) {
   });
   // moda özel ipucu satırı ve arayanların kör perdesi
   ui.modIpucu(modIpucuYazi(b));
+  // flaş: beyaz perde (gözü kamaşan arayan)
+  let fo = 0;
+  if (flasEtki) { const t = simdi() - flasEtki.t0; fo = t < flasEtki.kor ? Math.min(1, flasEtki.guc * 1.15) * (t < flasEtki.kor * 0.45 ? 1 : 1 - (t - flasEtki.kor * 0.45) / (flasEtki.kor * 0.55)) : 0; if (t > Math.max(flasEtki.kor, flasEtki.sersem)) flasEtki = null; }
+  ui.flasPerde(fo);
   const kor = korMu(b) && b.canli;
   ui.korPerde(kor, kor ? `<b>GÖZLERİN KAPALI</b><span>Saklananlar gizleniyor</span><em>${Math.max(0, Math.ceil(modKalan()))}</em>` : '');
   ui.oda(G.ag?.acik ? G.ag.kod : '', [...G.kisiler.values()].filter(k => !k.bot).length);
@@ -1591,7 +1653,7 @@ export const icerik = {
   bak(yaw, pitch) { if (G.ben) { G.ben.yaw = yaw; G.ben.pitch = pitch; } },
   tus(kod, v) { if (v) tus.add(kod); else tus.delete(kod); }, sol(v) { if (v) kenar.solBas = true; else kenar.solBirak = true; solBasili = v; }, sag(v) { if (v) kenar.sagBas = true; sagBasili = v; },
   kenar, kilitsizYap() { kilitsiz = true; duraklat(false); }, tab(v) { tabBasili = v; },
-  haritaYukle, isinTara, D, K, nesneyeDonus, kilitDegis, get kamera() { return kamera; },
+  haritaYukle, isinTara, D, K, nesneyeDonus, kilitDegis, flasKalan, get kamera() { return kamera; },
   adimla(dt) { adim(dt); }, ciz,
   dene(id) { const s = SILAH[id]; donanimKur(s.sinif === 'ana' ? id : null, s.sinif === 'yakin' ? id : null); if (id === 'yumruk') slotSec(2); },
 };

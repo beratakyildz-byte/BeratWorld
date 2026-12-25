@@ -16,7 +16,7 @@ export const MOD_LISTESI = [
   { id: 'eleme', renk: '#e8453c', simge: '◎', ad: 'Eleme', ozet: 'Turlu takım maçı. Ölen tur bitene kadar izler. Yarıda taraflar değişir.', takimli: true, takimSecimi: true, kurallar: ['turHedef', 'turSure', 'dost'] },
   { id: 'salgin', renk: '#6fcf3b', simge: '☣', ad: 'Salgın', ozet: 'Biri enfekte olur; öldürdüğü herkes ona katılır. Süre bitene kadar dayan.', takimli: true, takimSecimi: false, kurallar: ['salginSure'],
     takimlar: { k: { ad: 'Enfekte', renk: '#6fcf3b' }, m: { ad: 'Hayatta Kalan', renk: '#3a86ff' } } },
-  { id: 'saklambac', renk: '#4fd1a5', simge: '?', ad: 'Saklambaç', ozet: 'Saklananlar eşyaya dönüşür, arayanlar bulur. Yanlış vuruş can götürür.', takimli: true, takimSecimi: false, donanimSecimi: false, kurallar: ['turSayi', 'avSure'],
+  { id: 'saklambac', renk: '#4fd1a5', simge: '?', ad: 'Saklambaç', ozet: 'Saklananlar eşyaya dönüşür, arayanlar bulur. Saklananlar hızlıdır, tek atışta ölmez ve dakikada bir flaş patlatıp kaçabilir.', takimli: true, takimSecimi: false, donanimSecimi: false, kurallar: ['turSayi', 'avSure'],
     takimlar: { k: { ad: 'Arayan', renk: '#ff7a2f' }, m: { ad: 'Saklanan', renk: '#4fd1a5' } } },
 ];
 export const MOD_BILGI = Object.fromEntries(MOD_LISTESI.map(m => [m.id, m]));
@@ -98,6 +98,7 @@ export function korMu(k = G.ben) {
 export function modHiz(k) {
   const d = modDurum();
   if (d.id === 'salgin' && k?.takim === 'k') return 1.15;
+  if (d.id === 'saklambac' && k?.takim === 'm') return (k.kacisBitis || 0) > performance.now() / 1000 ? 1.45 : 1.15;
   return 1;
 }
 // saldırı yasak mı (saklananlar ateş edemez)

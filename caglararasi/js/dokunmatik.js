@@ -18,15 +18,17 @@ export const dokunAcikMi = () => ayar.dokun === 'acik' || (ayar.dokun !== 'kapal
 // düğmeler: x, y ekranın oranı (merkez), b taban boyutu (px), s ölçek
 export const DUGMELER = [
   { id: 'joy', ad: '', x: 0.15, y: 0.7, b: 150, joy: true },
-  { id: 'ates', ad: 'ATEŞ', x: 0.86, y: 0.62, b: 92, tip: 'ates' },
-  { id: 'nisan', ad: 'NİŞAN', x: 0.94, y: 0.36, b: 62, tip: 'nisan' },
+  { id: 'ates', grup: 'silah', ad: 'ATEŞ', x: 0.86, y: 0.62, b: 92, tip: 'ates' , kosul: (a) => !a.silahsiz() },
+  { id: 'nisan', grup: 'silah', ad: 'NİŞAN', x: 0.94, y: 0.36, b: 62, tip: 'nisan' , kosul: (a) => !a.silahsiz() },
   { id: 'zipla', ad: 'ZIPLA', x: 0.945, y: 0.82, b: 66, tus: 'Space' },
   { id: 'egil', ad: 'EĞİL', x: 0.815, y: 0.88, b: 58, tus: 'KeyC', ac: true },
-  { id: 'doldur', ad: 'DOLDUR', x: 0.79, y: 0.38, b: 56, tus: 'KeyR' },
-  { id: 'degis', ad: 'SİLAH', x: 0.685, y: 0.9, b: 56, tus: 'KeyQ' },
-  { id: 'yakin', ad: 'DİPÇİK', x: 0.69, y: 0.74, b: 52, tus: 'KeyV' },
-  { id: 'donus', ad: 'DÖNÜŞ', x: 0.7, y: 0.56, b: 60, tus: 'KeyE', kosul: (a) => a.saklanan() },
-  { id: 'kilit', ad: 'KİLİT', x: 0.6, y: 0.66, b: 56, tus: 'KeyF', kosul: (a) => a.esyada() },
+  { id: 'doldur', grup: 'silah', ad: 'DOLDUR', x: 0.79, y: 0.38, b: 56, tus: 'KeyR' , kosul: (a) => !a.silahsiz() },
+  { id: 'degis', grup: 'silah', ad: 'SİLAH', x: 0.685, y: 0.9, b: 56, tus: 'KeyQ' , kosul: (a) => !a.silahsiz() },
+  { id: 'yakin', grup: 'silah', ad: 'DİPÇİK', x: 0.69, y: 0.74, b: 52, tus: 'KeyV' , kosul: (a) => !a.silahsiz() },
+  { id: 'donus', grup: 'saklanan', ad: 'DÖNÜŞ', x: 0.86, y: 0.62, b: 80, tus: 'KeyE', kosul: (a) => a.saklanan() },
+  { id: 'baska', grup: 'saklanan', ad: 'BAŞKA EŞYA', x: 0.72, y: 0.82, b: 64, tus: 'KeyR', kosul: (a) => a.saklanan() },
+  { id: 'kilit', grup: 'saklanan', ad: 'KİLİT', x: 0.72, y: 0.6, b: 58, tus: 'KeyF', kosul: (a) => a.esyada() },
+  { id: 'flas', grup: 'saklanan', ad: 'FLAŞ', x: 0.86, y: 0.32, b: 70, tus: 'KeyG', kosul: (a) => a.saklanan() },
   { id: 'silahMenu', ad: 'SİLAH SEÇ', x: 0.42, y: 0.9, b: 60, tus: 'KeyB', olu: true, kosul: (a) => a.silahSecilebilir() },
   { id: 'takim', ad: 'TAKIM', x: 0.58, y: 0.9, b: 60, tus: 'KeyM', olu: true, kosul: (a) => a.takimSecimli() },
   { id: 'menu', ad: '☰', x: 0.035, y: 0.08, b: 46, tus: 'Escape', hep: true },
@@ -96,6 +98,7 @@ export class Dokunmatik {
       let gor = d.hep || (d.olu ? !canli : canli);
       if (gor && d.kosul) gor = d.kosul(a);
       if (d.id === 'yakin') e.querySelector('span').textContent = a.yakinAd();
+      if (d.id === 'flas') { e.querySelector('span').textContent = a.flasYazi(); e.classList.toggle('hazir', a.flasHazir()); }
       e.classList.toggle('gizli', !gor);
       if (d.tip === 'nisan') e.classList.toggle('acik', a.nisanAcik());
       if (d.ac) e.classList.toggle('acik', !!this.acikTus?.[d.tus]);
@@ -190,7 +193,7 @@ export class Dokunmatik {
       <div class="dkAraclar"><b>Düğmeyi sürükle · seçip boyutunu ayarla</b>
         <label><span>Boyut</span><input type="range" min="0.6" max="1.9" step="0.05" id="dkBoyut"></label>
         <label><span>Saydamlık</span><input type="range" min="0.25" max="1" step="0.05" id="dkOpak"></label>
-        <button id="dkSifirla" class="kucuk">Varsayılan</button><button id="dkBitti" class="ana">Kaydet</button></div>`;
+        <button id="dkGrup" class="kucuk">Saklambaç düğmeleri</button><button id="dkSifirla" class="kucuk">Varsayılan</button><button id="dkBitti" class="ana">Kaydet</button></div>`;
     document.body.appendChild(ek);
     const sahne = ek.querySelector('.dkSahne');
     sahne.style.setProperty('--dkOpak', 1);
@@ -201,7 +204,12 @@ export class Dokunmatik {
       e.innerHTML = d.joy ? '<i class="dkTopuz"></i><em>YÜRÜ</em>' : `<span>${d.ad}</span>`;
       sahne.appendChild(e);
     }
-    const ciz = () => this.yerlestir(sahne, (id) => taslak[id]);
+    // iki sayfa: silahlı oyun ve saklambaçta saklanan (aynı yerde farklı düğmeler olabilir)
+    let grup = 'silah';
+    const ciz = () => {
+      this.yerlestir(sahne, (id) => taslak[id]);
+      for (const e of sahne.children) { const d = DUGMELER.find(x => x.id === e.dataset.id); e.classList.toggle('gizli', !!d.grup && d.grup !== grup); }
+    };
     let secili = 'ates';
     const boyut = ek.querySelector('#dkBoyut'), opak = ek.querySelector('#dkOpak');
     opak.value = ayar.dokunOpak ?? 0.75;
@@ -223,6 +231,7 @@ export class Dokunmatik {
       ciz();
     });
     sahne.addEventListener('pointerup', () => { surukle = null; });
+    ek.querySelector('#dkGrup').onclick = (e) => { grup = grup === 'silah' ? 'saklanan' : 'silah'; e.target.textContent = grup === 'silah' ? 'Saklambaç düğmeleri' : 'Silahlı oyun düğmeleri'; sec(grup === 'silah' ? 'ates' : 'donus'); ciz(); };
     boyut.addEventListener('input', () => { taslak[secili].s = +boyut.value; ciz(); });
     ek.querySelector('#dkSifirla').onclick = () => { for (const d of DUGMELER) taslak[d.id] = { ...VARSAYILAN[d.id] }; opak.value = 0.75; sec(secili); ciz(); };
     ek.querySelector('#dkBitti').onclick = () => {

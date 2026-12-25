@@ -525,6 +525,27 @@ export class Efektler {
     for (let k = 0; k < 14; k++) this._kivilcim(p, [(Math.random() - 0.5) * 7, Math.random() * 5, (Math.random() - 0.5) * 7], 0.3, '#fff1b0');
   }
 
+  // saklambaç flaşı: büyüyüp sönen parlak küre ve kısa, çok güçlü bir ışık
+  flasPatlat(p) {
+    if (!this.flasMesh) {
+      this.flasMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.flasMesh.visible = false; this.flasMesh.renderOrder = 10;
+      this.flasIsik = new THREE.PointLight(0xfff4dc, 0, 22, 1.6);
+      this.sahne.add(this.flasMesh, this.flasIsik);
+    }
+    this.flasMesh.position.set(...p); this.flasIsik.position.set(...p);
+    this.flasT = 0; this.flasMesh.visible = true;
+    for (let k = 0; k < 14; k++) this._kivilcim(p, [(Math.random() - 0.5) * 9, Math.random() * 6, (Math.random() - 0.5) * 9], 0.3 + Math.random() * 0.3, '#fff6d8');
+  }
+  _flasAdim(dt) {
+    if (this.flasT == null) return;
+    this.flasT += dt;
+    const u = this.flasT / 0.45;
+    if (u >= 1) { this.flasMesh.visible = false; this.flasIsik.intensity = 0; this.flasT = null; return; }
+    this.flasMesh.scale.setScalar(0.3 + 2.6 * Math.sqrt(u));
+    this.flasMesh.material.opacity = (1 - u) * 0.9;
+    this.flasIsik.intensity = 220 * (1 - u) * (1 - u);
+  }
   toz(p) {
     for (let k = 0; k < 5; k++) this._kivilcim(p, [(Math.random() - 0.5) * 2.5, Math.random() * 2, (Math.random() - 0.5) * 2.5], 0.25 + Math.random() * 0.2, '#b9b2a6');
   }
@@ -540,6 +561,7 @@ export class Efektler {
   adim(dt) {
     this.kanIz.adim(dt);
     this.savurmalar.adim(dt);
+    this._flasAdim(dt);
     const d = this._d;
     const G = 18;
     for (const g of this.parcaMesh) {

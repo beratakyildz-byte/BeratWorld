@@ -106,6 +106,11 @@ export class Arayuz {
   ustOrtaHtml(h) { if (!this._ayni('ustHtml', h)) { this._son.skor = null; this.ustOrta.innerHTML = h; } }
   modIpucu(h) { if (!this._ayni('modIpucu', h)) { this.modIpucuEl.innerHTML = h; this.modIpucuEl.hidden = !h; } }
   korPerde(acik, h = '') { if (!this._ayni('kor', acik + h)) { this.korPerdeEl.hidden = !acik; this.korPerdeEl.innerHTML = h; } }
+  flasPerde(o) {
+    this.flasEl ??= document.getElementById('flasPerde');
+    const v = Math.round(o * 100) / 100;
+    if (!this._ayni('flas', v)) { this.flasEl.style.opacity = v; this.flasEl.hidden = v <= 0; }
+  }
   olumKisayol(h) { if (this.olumKisayolEl) this.olumKisayolEl.innerHTML = h; }
   olumBaslik(t) { if (this.olumBaslikEl) this.olumBaslikEl.textContent = t; }
   olumNot(t) { this._olumNot = t; this.olumSayac.classList.toggle('not', !!t); if (t) this.olumSayac.textContent = t; }

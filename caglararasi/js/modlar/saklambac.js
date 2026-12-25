@@ -4,7 +4,11 @@
 //  - Hazırlıkta arayanlar doğdukları yerde donuk ve kördür; saklananlar dağılıp bir eşyaya dönüşür.
 //  - Dönüşme: saklanan, haritadaki bir eşyaya bakıp E'ye basar; karakteri gizlenir, eşyanın modeli, boyutu ve
 //    çarpışma kutusu ona geçer. F ile yerinde kilitlenir (eşya döner/kaymaz).
-//  - Yanlış vuruş: arayan, oyuncu olmayan bir eşyayı vurursa 10 can kaybeder.
+//  - Gerçek bir eşyayı vurmak can götürmez; arayana yalnızca "gerçek eşya" bilgisi gider.
+//  - Saklananlar normalden %15 hızlıdır, tek atışta ölmez (bir atışın verebileceği hasar sınırlı),
+//    yer ve eşya değiştirebilir (E: bakılan eşya, R: rastgele başka eşya) ve dakikada bir FLAŞ patlatıp kaçabilir:
+//    yakındaki ve flaşı gören arayanların gözü kamaşır, bir süre sersemler; saklanan 3,5 sn çok hızlı koşar.
+//  - Arayan ölürse (düşme vb.) av sırasında yeniden doğar. Hiç arayan kalmazsa tur saklananların olur.
 //  - Av süresi biterken en az bir saklanan hayattaysa tur saklananların, hepsi bulunursa arayanların.
 //  - Puan: arayan her bulduğu saklanan için +1, saklanan hayatta kaldığı her tur için +2. En çok puan maçı alır.
 import { G, aciFark, kenet } from '../durum.js';
@@ -12,7 +16,8 @@ import { SILAH } from '../silahlar.js';
 import { OyunModu } from './modlar.js';
 import { nesneDagit, NESNE_TIPLERI, tipBoyut } from './nesneler.js';
 
-const HAZIRLIK = 30, TUR_SONU = 5, CEZA = 10;
+const HAZIRLIK = 30, TUR_SONU = 5;
+export const FLAS_BEKLE = 60, KACIS_SURE = 3.5, FLAS_MENZIL = 12, VURUS_SINIR = 34;
 const ARAYAN_DONANIM = { ana: 'pompali', yakin: 'bicak' }, SAKLANAN_DONANIM = { ana: null, yakin: null };
 
 // basit tohumlu rastgele (tur başına farklı dağılım)
@@ -36,7 +41,7 @@ export class Saklambac extends OyunModu {
   turBasla() {
     this.tur++;
     this.rolDagit();
-    for (const k of G.kisiler.values()) { if (k.nesne) this.api.nesneAyarla(k, null); k.kilit = false; if (k.ai) k.ai.sk = {}; }
+    for (const k of G.kisiler.values()) { if (k.nesne) this.api.nesneAyarla(k, null); k.kilit = false; k.kacisT = 0; k.flasHazir = G.Z + HAZIRLIK; if (k.ai) { k.ai.sk = {}; k.ai.korT = 0; } }
     this.api.dunyaTemizle();
     this.veri = nesneDagit(tohumlu((Math.random() * 1e9) | 0));
     this.api.nesnelerKur(this.veri);
@@ -54,10 +59,12 @@ export class Saklambac extends OyunModu {
   guncelle(dt) {
     if (this.faz === 'hazirlik' && G.Z >= this.bitisZ) {
       this.faz = 'av'; this.bitisZ = G.Z + this.avSure;
+      for (const k of G.kisiler.values()) k.flasHazir = G.Z; // av başlayınca her saklananın flaşı hazır
       this.yayinla({ tip: 'av' });
     } else if (this.faz === 'av') {
+      const arayanVar = [...G.kisiler.values()].some(k => k.takim === 'k');
       if (this.saklananlar().length === 0) this.turBit('k');
-      else if (G.Z >= this.bitisZ) this.turBit('m');
+      else if (!arayanVar || G.Z >= this.bitisZ) this.turBit('m'); // arayan kalmadıysa (oyundan çıktılar) tur saklananların
     } else if (this.faz === 'turSonu' && G.Z >= this.bitisZ) {
       if (this.tur >= this.turSayi) {
         this.faz = 'macSonu';
@@ -72,21 +79,50 @@ export class Saklambac extends OyunModu {
   // ---- oyuncu kuralları ----
   donanim(k) { return k.takim === 'k' ? ARAYAN_DONANIM : SAKLANAN_DONANIM; }
   dogmaListesi(k) { const H = G.harita; return k.takim === 'k' && H.takim?.k?.length ? H.takim.k : H.dogma; }
-  dogabilir() { return this.faz === 'hazirlik'; }
+  // arayan av sırasında ölürse yeniden doğar (oyun beklemede kalmaz); saklanan bulunursa tur sonuna kadar izler
+  dogabilir(k) { return this.faz === 'hazirlik' || (this.faz === 'av' && k.takim === 'k'); }
+  hiz(k) { return k.takim === 'm' ? ((k.kacisT || 0) > G.Z ? 1.45 : 1.15) : 1; }
   canYenile() { return false; }
   hasar(h, atan, miktar, silahId) {
-    if (silahId === 'ceza') return miktar;
     if (this.faz !== 'av') return 0;
     if (atan && atan !== h && atan.takim === 'm') return 0; // saklananlar saldıramaz
+    if (h.takim === 'm' && atan && atan !== h) {
+      // tek atışta ölmesin: aynı atışın (saçma taneleri dahil) verebileceği hasar sınırlı
+      const p = h._vp && G.Z - h._vp.z < 0.15 ? h._vp : (h._vp = { z: G.Z, top: 0 });
+      const m = Math.min(miktar, Math.max(0, VURUS_SINIR - p.top));
+      p.top += m;
+      return m;
+    }
     return miktar;
   }
-  // arayanın atışı haritadaki gerçek bir eşyaya geldi: ceza
+  // arayanın atışı haritadaki gerçek bir eşyaya geldi: can gitmez, yalnızca bilgi
   haritaVurus(atan, kutu) {
     if (this.faz !== 'av' || !atan || atan.takim !== 'k' || kutu?.tur !== 'nesne' || !atan.canli) return;
-    if (G.Z - (atan.cezaT || -9) < 0.15) return; // aynı atıştaki saçma taneleri tek ceza
-    atan.cezaT = G.Z;
-    this.api.olay({ tip: 'ceza', no: atan.no, n: CEZA });
-    this.api.hasarVer(atan.no, atan.no, CEZA, 'govde', [0, 1, 0], 'ceza');
+    if (G.Z - (atan.bosT || -9) < 0.6) return;
+    atan.bosT = G.Z;
+    this.api.olay({ tip: 'bos', no: atan.no });
+  }
+  // FLAŞ: saklanan patlatır, yakındaki ve flaşı gören arayanlar kamaşır; saklanan kilidini açıp hızla kaçar
+  flas(k) {
+    if (!k.canli || k.takim !== 'm' || this.faz !== 'av' || G.Z < (k.flasHazir || 0)) return false;
+    k.flasHazir = G.Z + FLAS_BEKLE; k.kacisT = G.Z + KACIS_SURE; k.kilit = false;
+    const p = [k.poz[0], k.poz[1] + 0.6, k.poz[2]];
+    for (const a of G.kisiler.values()) {
+      if (!a.bot || a.takim !== 'k' || !a.canli) continue;
+      const goz = [a.poz[0], a.poz[1] + 1.55, a.poz[2]], d = Math.hypot(p[0] - goz[0], p[2] - goz[2]);
+      if (d > FLAS_MENZIL || !this.api.gorusVar(goz, p, null)) continue;
+      a.ai.korT = G.Z + 1.2 + 2.4 * (1 - d / FLAS_MENZIL); a.ai.sk = {}; // bot sersemler, hedefini unutur
+    }
+    this.yayinla({ tip: 'flas', no: k.no, p, hz: k.flasHazir });
+    return true;
+  }
+  // R: aynı haritadaki başka bir eşya tipine dönüş (yerinden kalkmadan)
+  rastgeleDonus(k) {
+    const l = G.nesneAlani?.liste || [];
+    if (!l.length) return;
+    const farkli = l.filter(n => n.tip !== k.nesne?.t);
+    const n = (farkli.length ? farkli : l)[(Math.random() * (farkli.length || l.length)) | 0];
+    this.donustur(k, n.tip, n.olcek);
   }
   // istemciden: dönüşme isteği ('nb') ve kilit ('kl')
   mesaj(k, m) {
@@ -96,10 +132,12 @@ export class Saklambac extends OyunModu {
       if (Math.hypot(n.poz[0] - k.poz[0], n.poz[2] - k.poz[2]) > 5.5) return;
       this.donustur(k, n.tip, n.olcek);
     } else if (m.k === 'kl') k.kilit = !!m.v && !!k.nesne;
+    else if (m.k === 'nr') { if (k.canli && k.takim === 'm' && (this.faz === 'hazirlik' || this.faz === 'av')) this.rastgeleDonus(k); }
+    else if (m.k === 'fl') this.flas(k);
   }
   donustur(k, tip, olcek) { this.api.nesneAyarla(k, { t: tip, o: Math.round(olcek * 100) / 100 }); }
   yeniOyuncu(k) {
-    k.takim = 'm'; k.nesne = null;
+    k.takim = 'm'; k.nesne = null; k.flasHazir = this.faz === 'hazirlik' ? this.bitisZ : G.Z + 10; k.kacisT = 0;
     this.api.gonder(k.no, { k: 'ns', l: this.veri });
     for (const x of G.kisiler.values()) if (x.nesne) this.api.gonder(k.no, { k: 'nb', no: x.no, t: x.nesne.t, o: x.nesne.o });
   }
@@ -110,6 +148,7 @@ export class Saklambac extends OyunModu {
     return {
       id: this.id, faz: this.faz, tur: this.tur, turSayi: this.turSayi, bitisZ: this.bitisZ, kazanan: this.sonKazanan,
       kalan: this.saklananlar().length, donuk: hz ? arayan : null, kor: hz ? arayan : null, izle: true,
+      fh: Object.fromEntries(this.saklananlar(false).map(k => [k.no, Math.round((k.flasHazir || 0) * 10) / 10])),
     };
   }
 
@@ -125,7 +164,11 @@ export class Saklambac extends OyunModu {
   saklananBot(k, dt, S) {
     const alan = G.nesneAlani;
     if (!alan?.liste.length) return;
-    if (this.faz === 'av' && S.tamam && G.Z - (k.ai.hasarT ?? -99) < 0.5) { S.tamam = false; S.hedef = null; S.kacis = true; k.kilit = false; }
+    if (this.faz === 'av' && G.Z - (k.ai.hasarT ?? -99) < 0.5 && !S.kacis) {
+      // vuruldu: flaş hazırsa patlat ve kaç; yeni bir yere gidip başka bir eşyaya dönüşecek
+      this.flas(k);
+      S.tamam = false; S.hedef = null; S.kacis = true; k.kilit = false;
+    }
     if (S.tamam) return;
     if (!S.hedef) {
       const arayanlar = [...G.kisiler.values()].filter(x => x.takim === 'k' && x.canli);
@@ -140,7 +183,7 @@ export class Saklambac extends OyunModu {
       S.hedef = [en.poz[0] + Math.cos(a) * r, en.poz[1], en.poz[2] + Math.sin(a) * r];
       S.tip = Math.random() < 0.65 ? en.tip : (Math.random() * NESNE_TIPLERI.length) | 0;
       S.olcek = Math.random() < 0.65 ? en.olcek : 0.95 + Math.random() * 0.2;
-      S.t0 = G.Z;
+      S.t0 = G.Z; S.yeniEsya = false;
       if (!k.nesne) this.donustur(k, S.tip, S.olcek); // hazırlıkta hemen bir şeye dönüş (yolda da eşya gibi görünsün)
     }
     const L = Math.hypot(S.hedef[0] - k.poz[0], S.hedef[2] - k.poz[2]);
@@ -150,14 +193,18 @@ export class Saklambac extends OyunModu {
       k.kilit = true; S.tamam = true; S.kacis = false;
       return;
     }
+    if (S.kacis && G.Z - (k.ai.hasarT ?? -99) > 4 && !S.yeniEsya) {
+      S.yeniEsya = true; this.rastgeleDonus(k); // kaçarken başka bir eşyaya dönüşür
+    }
     this.api.botYol(k, S.hedef, dt);
     const [ix, iz] = k.istekYon || [0, 0];
     if (ix || iz) k.yaw = Math.atan2(-ix, -iz);
-    k.istek = [ix, iz, S.kacis ? 6.2 : 4.6];
+    k.istek = [ix, iz, (S.kacis ? 6.2 : 4.6) * ((k.kacisT || 0) > G.Z ? 1.3 : 1)];
   }
   // arayan: dolaş, görüş alanındaki eşyaları süz; şüpheli olanı vur. Yanlış vuruş canından gider.
   arayanBot(k, dt, S) {
     if (this.faz !== 'av') return; // kör ve donuk
+    if ((k.ai.korT || 0) > G.Z) { k.yaw += dt * 1.8 * Math.sin(G.Z * 3 + k.no); k.pitch *= 0.95; return; } // flaşla kamaştı: sendeler
     S.bakildi ??= new Map(); S.iz ??= new Map();
     const goz = [k.poz[0], k.poz[1] + 1.55, k.poz[2]];
     // saklananların hareket izi (hareket eden eşya şüphelidir)
