@@ -322,9 +322,10 @@ export class Efektler {
     const takim = new THREE.Color(renk);
     const yL = Math.hypot(yon[0], yon[1], yon[2]) || 1;
     const yx = yon[0] / yL, yy = yon[1] / yL, yz = yon[2] / yL;
-    const say = 72 + (kafa ? 14 : 0);
+    const az = this.az ?? 1; // çok düşük kalitede daha az parçacık
+    const say = Math.round((72 + (kafa ? 14 : 0)) * az);
     for (let k = 0; k < say; k++) {
-      const kafaParcasi = kafa && k >= 72;
+      const kafaParcasi = kafa && k >= say - Math.round(14 * az);
       const r = rnd();
       let c;
       if (kan) {
@@ -352,7 +353,7 @@ export class Efektler {
     }
     if (kan) this._etSac(rnd, mx, my, mz, poz[1], boy, yx, yy, yz, kafa);
     if (kan) {
-      for (let k = 0; k < 270; k++) {
+      for (let k = 0, n = Math.round(270 * az); k < n; k++) {
         const aci = rnd() * 6.28, el = (rnd() - 0.2) * 1.4;
         const hiz = 3 + rnd() * 8.5;
         const v = [Math.cos(aci) * Math.cos(el) * hiz + yx * 3.5, Math.sin(el) * hiz + 2.5 + yy * 2, Math.sin(aci) * Math.cos(el) * hiz + yz * 3.5];
@@ -367,7 +368,7 @@ export class Efektler {
         for (let k = 0; k < 4; k++) { const a = rnd() * 6.28, r = 0.7 + rnd() * 0.9; this.kanIz.ekle([mx + Math.cos(a) * r, poz[1] + 0.5 - alt.t, mz + Math.sin(a) * r], alt.n, 0.5 + rnd() * 0.6, (rnd() * 8) | 0, rnd() * 6.28, 1.6); }
       }
       // yere ve duvarlara savrulan lekeler
-      for (let k = 0; k < 22; k++) {
+      for (let k = 0, n = Math.round(22 * Math.max(0.5, az)); k < n; k++) {
         const aci = rnd() * 6.28;
         let dx = Math.cos(aci) * 0.7 + yx * 1.1, dz = Math.sin(aci) * 0.7 + yz * 1.1, dy = (rnd() - 0.65) * 1.1;
         const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
@@ -411,7 +412,7 @@ export class Efektler {
       this._etEkle(t.gil[(rnd() * t.gil.length) | 0], p, v, k, beyaz.setHSL(0, 0, 0.92 + rnd() * 0.08), rnd, true);
     }
     // küçük, uzunca, düzensiz et yığınları
-    const kucuk = 12 + ((rnd() * 12) | 0);
+    const kucuk = Math.round((12 + ((rnd() * 12) | 0)) * Math.max(0.4, this.az ?? 1));
     for (let i = 0; i < kucuk; i++) {
       const gi = this.yiginGi[(rnd() * this.yiginGi.length) | 0];
       const aci = rnd() * 6.28, rr = rnd() * 0.25;
@@ -467,7 +468,7 @@ export class Efektler {
   // vurulunca (ölmeden) kan sıçraması
   kanSicrat(p, yon, guclu = false) {
     if (!this.kan) { for (let k = 0; k < 8; k++) this._kivilcim(p, [(Math.random() - 0.5) * 6 + yon[0] * 3, Math.random() * 4, (Math.random() - 0.5) * 6 + yon[2] * 3], 0.3); return; }
-    const n = guclu ? 34 : 18;
+    const n = Math.round((guclu ? 34 : 18) * Math.max(0.4, this.az ?? 1));
     for (let k = 0; k < n; k++) {
       const sp = 1.5 + Math.random() * 4.5;
       this._damla(p.slice(), [yon[0] * sp + (Math.random() - 0.5) * 2.4, yon[1] * sp + Math.random() * 2.2, yon[2] * sp + (Math.random() - 0.5) * 2.4], 0.01 + Math.random() * 0.022, Math.random() < 0.3);

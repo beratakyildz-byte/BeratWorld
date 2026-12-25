@@ -195,12 +195,15 @@ function nisanRenkCiz() {
 nisanRenkCiz();
 function kaliteCiz() {
   const k = $('secKalite'); k.innerHTML = '';
-  for (const [d, y] of [['dusuk', 'Düşük'], ['orta', 'Orta'], ['yuksek', 'Yüksek']]) {
+  for (const [d, y] of [['cokdusuk', 'Çok düşük'], ['dusuk', 'Düşük'], ['orta', 'Orta'], ['yuksek', 'Yüksek']]) {
     const b = document.createElement('button'); b.textContent = y; if (d === ayar.kalite) b.className = 'secili';
     b.onclick = () => { ayar.kalite = d; ayarKaydet(); O.kaliteUygula(); kaliteCiz(); };
     k.appendChild(b);
   }
+  const not = $('kaliteNot');
+  if (not) not.textContent = ayar.kalite === 'cokdusuk' ? 'Zayıf bilgisayarlar için: çözünürlük kare hızına göre kendiliğinden ayarlanır. Kenar yumuşatma ayarı sayfa yenilenince değişir.' : '';
 }
+G.kaliteCiz = kaliteCiz;
 kaliteCiz();
 for (const id of ['btnAyar', 'btnAyar2', 'btnLobiAyar']) $(id).onclick = () => { ayarPanel.hidden = false; };
 $('btnAyarKapat').onclick = () => { ayarPanel.hidden = true; };

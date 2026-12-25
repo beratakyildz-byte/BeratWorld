@@ -8,7 +8,7 @@
 <meta name="description" content="Tarayıcıda 2–4 kişilik FPS. Oda kur, kodu arkadaşına at; kılıçtan lazere 24 silahla düello yap.">
 <meta name="theme-color" content="#0f1720">
 <link rel="icon" href="onizleme.jpg">
-<link rel="stylesheet" href="stil.css?v=8">
+<link rel="stylesheet" href="stil.css?v=9">
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
 <script src="lib/peerjs.min.js?v=1"></script>
 </head>
@@ -161,6 +161,7 @@
     <label class="kaydir"><span>Görüş alanı <b id="fovDeger"></b></span><input id="ayFov" type="range" min="70" max="110" step="1"></label>
     <label class="kaydir"><span>Ses <b id="sesDeger"></b></span><input id="aySes" type="range" min="0" max="1" step="0.05"></label>
     <div class="satir"><span>Grafik</span><div class="sec" id="secKalite"></div></div>
+    <p class="modNot" id="kaliteNot"></p>
     <div class="satir"><span>Nişangâh rengi</span><div class="renkler kucukRenk" id="nisanRenk"></div></div>
     <label class="tik"><input id="ayKan" type="checkbox"><span>Kan ve parçalanma efekti</span></label>
     <label class="tik"><input id="ayTers" type="checkbox"><span>Fareyi ters çevir (yukarı/aşağı)</span></label>
@@ -186,6 +187,6 @@
 
 <div id="yukleniyor" class="katman"><div class="yukKutu"><h1>ÇAĞLAR ARASI</h1><div class="yukCubuk"><i id="yukDolu"></i></div><p id="yukYazi">Yükleniyor…</p></div></div>
 <script>setTimeout(function () { var y = document.getElementById('yukleniyor'); if (y && !window.CA) document.getElementById('yukYazi').textContent = 'Oyun dosyaları yüklenemedi. Sayfayı yenile; olmazsa Chrome ya da Edge ile aç.'; }, 15000);</script>
-<script type="module" src="js/ana.js?v=8"></script>
+<script type="module" src="js/ana.js?v=9"></script>
 </body>
 </html>

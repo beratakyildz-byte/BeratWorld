@@ -33,7 +33,8 @@ G.haritaListesi = Object.keys(HARITALAR);
 
 // ---------- çizim kurulumu ----------
 const tuval = document.getElementById('sahne');
-const renderer = new THREE.WebGLRenderer({ canvas: tuval, antialias: true, powerPreference: 'high-performance' });
+// Çok düşük kalitede kenar yumuşatma kapalı (bu ayar ancak sayfa açılırken seçilebiliyor)
+const renderer = new THREE.WebGLRenderer({ canvas: tuval, antialias: ayar.kalite !== 'cokdusuk', powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.autoClear = false;
@@ -43,6 +44,7 @@ const hemi = new THREE.HemisphereLight(0xe4f0ff, 0x5b5f66, 1.1); sahne.add(hemi)
 const gunes = new THREE.DirectionalLight(0xfff0db, 2.4); gunes.castShadow = true; sahne.add(gunes, gunes.target);
 const el = new ElSilah();
 const sonIslem = new SonIslem(renderer, sahne, kamera, el.sahne, el.kamera);
+let ortamDoku = null;
 // metal ve parlak yüzeyler için ortam haritası
 (function ortamHaritasi() {
   const pm = new THREE.PMREMGenerator(renderer);
@@ -57,6 +59,7 @@ const sonIslem = new SonIslem(renderer, sahne, kamera, el.sahne, el.kamera);
     p.position.set(x, y, z); p.lookAt(0, 0, 0); s.add(p);
   }
   const t = pm.fromScene(s, 0.03).texture;
+  ortamDoku = t;
   sahne.environment = t; sahne.environmentIntensity = 0.4;
   el.sahne.environment = t; el.sahne.environmentIntensity = 0.85;
   pm.dispose();
@@ -64,15 +67,103 @@ const sonIslem = new SonIslem(renderer, sahne, kamera, el.sahne, el.kamera);
 Object.assign(G, { sahne, kamera, renderer, el, ui: new Arayuz(), ses: new Ses(), efekt: new Efektler(sahne, kamera), mermiler: new Mermiler(sahne), nesneAlani: new NesneAlani(sahne) });
 const { ui, ses, efekt } = G;
 
+// ---------- kalite ----------
+// Çok düşük ("düşüğün de düşüğü"): ekran çözünürlüğün %45–85'i arasında kendiliğinden ayarlanan çizim,
+// kenar yumuşatma/gölge/son işlem yok, ucuz (Lambert) malzemeler, nokta ışıkları ve yansıma haritası kapalı,
+// daha kısa görüş mesafesi ve daha az efekt parçacığı.
+let cozOlcek = 0.65;
+const cokDusuk = () => ayar.kalite === 'cokdusuk';
 export function kaliteUygula() {
-  const q = ayar.kalite;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 'dusuk' ? 1 : q === 'yuksek' ? 2 : 1.5));
-  renderer.shadowMap.enabled = q !== 'dusuk';
-  gunes.castShadow = q !== 'dusuk';
+  const q = ayar.kalite, cok = q === 'cokdusuk';
+  renderer.setPixelRatio(cok ? cozOlcek : Math.min(window.devicePixelRatio || 1, q === 'dusuk' ? 1 : q === 'yuksek' ? 2 : 1.5));
+  renderer.shadowMap.enabled = q !== 'dusuk' && !cok;
+  gunes.castShadow = q !== 'dusuk' && !cok;
   const b = q === 'yuksek' ? 4096 : 2048;
   if (gunes.shadow.mapSize.x !== b) { gunes.shadow.mapSize.set(b, b); gunes.shadow.map?.dispose(); gunes.shadow.map = null; }
   boyutla();
-  sonIslem.kur(q);
+  sonIslem.kur(cok ? 'dusuk' : q);
+  ucuzMod(cok);
+}
+// ucuz mod: malzemeleri Lambert'e çevir (özgün malzeme saklanır, geri dönülebilir), ışıkları ve yansımayı kapat
+const _ucuzMalz = new Map();
+function ucuzMalzeme(m) {
+  let u = _ucuzMalz.get(m);
+  if (!u) {
+    u = new THREE.MeshLambertMaterial({
+      color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity,
+      transparent: m.transparent, opacity: m.opacity, side: m.side, vertexColors: m.vertexColors, alphaTest: m.alphaTest,
+      flatShading: m.flatShading, depthWrite: m.depthWrite, depthTest: m.depthTest, fog: m.fog, alphaMap: m.alphaMap, blending: m.blending,
+      polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, toneMapped: m.toneMapped,
+    });
+    u.userData.kaynak = m;
+    _ucuzMalz.set(m, u);
+  }
+  return u;
+}
+// özel gölgelendirici eklenmiş malzemeler (su, parlayan çekirdek vb.) olduğu gibi kalır
+const _bosDerleme = THREE.Material.prototype.onBeforeCompile;
+const cevrilir = (m) => m.isMeshStandardMaterial && m.onBeforeCompile === _bosDerleme && !m.userData.ucuzYok;
+function malzemeTara(kok, ucuz) {
+  kok.traverse(o => {
+    if (o.isLight && !o.isAmbientLight && !o.isHemisphereLight && !o.isDirectionalLight) {
+      if (ucuz) { if (o.visible) { o.visible = false; o.userData.ucuzKapali = true; } }
+      else if (o.userData.ucuzKapali) { o.visible = true; o.userData.ucuzKapali = false; }
+      return;
+    }
+    if (!o.isMesh || !o.material) return;
+    if (ucuz) {
+      if (Array.isArray(o.material)) { if (o.material.some(cevrilir)) { o.userData.ozgunMalz ??= o.material; o.material = o.material.map(m => cevrilir(m) ? ucuzMalzeme(m) : m); } }
+      else if (cevrilir(o.material)) { o.userData.ozgunMalz ??= o.material; o.material = ucuzMalzeme(o.material); }
+    } else if (o.userData.ozgunMalz) { o.material = o.userData.ozgunMalz; delete o.userData.ozgunMalz; }
+  });
+}
+let ucuzAcik = false, ucuzTaraT = 0;
+function ucuzMod(ac) {
+  ucuzAcik = ac;
+  sahne.environment = ac ? null : ortamDoku; el.sahne.environment = ac ? null : ortamDoku;
+  malzemeTara(sahne, ac); malzemeTara(el.sahne, ac);
+  efekt.az = ac ? 0.35 : 1;
+  if (G.harita) gorusAyarla();
+}
+// ucuz modda sonradan sahneye girenler (karakterler, eşyalar, silah modeli) ve renk değişimleri
+function ucuzBakim(dt) {
+  if (!ucuzAcik || (ucuzTaraT -= dt) > 0) return;
+  ucuzTaraT = 0.5;
+  malzemeTara(sahne, true); malzemeTara(el.sahne, true);
+  for (const [m, u] of _ucuzMalz) { u.color.copy(m.color); u.emissive.copy(m.emissive); u.emissiveIntensity = m.emissiveIntensity; u.opacity = m.opacity; u.visible = m.visible; if (u.map !== m.map) { u.map = m.map; u.needsUpdate = true; } }
+}
+// çok düşükte daha kısa görüş: sis yaklaşır, kamera uzağı keser (uzaktaki arka plan hiç çizilmez)
+function gorusAyarla() {
+  const o = G.harita?.ortam; if (!o) return;
+  const cok = cokDusuk();
+  const yakin = cok ? o.sis[1] * 0.6 : o.sis[1], uzak = cok ? Math.max(45, o.sis[2] * 0.65) : o.sis[2];
+  if (sahne.fog) { sahne.fog.near = yakin; sahne.fog.far = uzak; }
+  kamera.far = cok ? uzak + 5 : 320; kamera.updateProjectionMatrix();
+  hemi.intensity = o.hemi[2] * (cok ? 1.3 : 1); // kapanan nokta ışıklarının yerine biraz daha genel ışık
+}
+// çözünürlüğü kare hızına göre ayarla (yalnız çok düşükte) ve düşük FPS'te bir kez kendiliğinden çok düşüğe geç
+const fpsOlc = { t: 0, n: 0, dusukSure: 0, otoYapildi: false, sonAyar: 0 };
+export let sonFps = 60;
+function fpsBakim(dt) {
+  fpsOlc.t += dt; fpsOlc.n++;
+  if (fpsOlc.t < 1) return;
+  const fps = fpsOlc.n / fpsOlc.t; sonFps = fps;
+  fpsOlc.t = 0; fpsOlc.n = 0;
+  if (G.durum !== 'mac' || document.hidden) { fpsOlc.dusukSure = 0; return; }
+  if (cokDusuk()) {
+    const eski = cozOlcek;
+    if (fps < 48) cozOlcek = Math.max(0.45, cozOlcek - (fps < 32 ? 0.1 : 0.05));
+    else if (fps > 58 && simdi() - fpsOlc.sonAyar > 4) cozOlcek = Math.min(0.85, cozOlcek + 0.05);
+    if (cozOlcek !== eski) { fpsOlc.sonAyar = simdi(); renderer.setPixelRatio(cozOlcek); boyutla(); }
+    return;
+  }
+  fpsOlc.dusukSure = fps < 30 ? fpsOlc.dusukSure + 1 : 0;
+  if (fpsOlc.dusukSure >= 8 && !fpsOlc.otoYapildi) {
+    fpsOlc.otoYapildi = true;
+    ayar.kalite = 'cokdusuk'; ayarKaydet(); kaliteUygula();
+    G.kaliteCiz?.();
+    ui.ipucu('Oyun yavaş çalışıyordu: kalite "Çok düşük"e alındı (Ayarlar\'dan değiştirebilirsin)', 6);
+  }
 }
 
 // ---------- harita ----------
@@ -102,6 +193,8 @@ export function haritaYukle(id) {
   sahne.environmentIntensity = o.cevre ?? 0.4;
   D.dunyaYukle(tanim);
   G.harita = tanim; G.haritaId = H.id;
+  gorusAyarla();
+  if (ucuzAcik) malzemeTara(sahne, true);
   efekt.hepsiniTemizle(); G.mermiler.temizle();
   return tanim;
 }
@@ -1240,6 +1333,8 @@ function dongu() {
   requestAnimationFrame(dongu);
   const t = simdi(); sonCizim = t;
   const dt = Math.min(0.25, t - sonZaman); sonZaman = t;
+  fpsBakim(t - (dongu.onceki ?? t)); dongu.onceki = t;
+  ucuzBakim(dt);
   adim(dt);
   ui.adim(Math.min(0.05, dt));
   ciz();
@@ -1653,7 +1748,7 @@ export const icerik = {
   bak(yaw, pitch) { if (G.ben) { G.ben.yaw = yaw; G.ben.pitch = pitch; } },
   tus(kod, v) { if (v) tus.add(kod); else tus.delete(kod); }, sol(v) { if (v) kenar.solBas = true; else kenar.solBirak = true; solBasili = v; }, sag(v) { if (v) kenar.sagBas = true; sagBasili = v; },
   kenar, kilitsizYap() { kilitsiz = true; duraklat(false); }, tab(v) { tabBasili = v; },
-  haritaYukle, isinTara, D, K, nesneyeDonus, kilitDegis, flasKalan, get kamera() { return kamera; },
+  haritaYukle, isinTara, D, K, nesneyeDonus, kilitDegis, flasKalan, fpsOlc, get kamera() { return kamera; },
   adimla(dt) { adim(dt); }, ciz,
   dene(id) { const s = SILAH[id]; donanimKur(s.sinif === 'ana' ? id : null, s.sinif === 'yakin' ? id : null); if (id === 'yumruk') slotSec(2); },
 };
