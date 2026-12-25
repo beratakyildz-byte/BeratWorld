@@ -1,5 +1,6 @@
 // Çağlar Arası · Harita inşa yardımcıları: dokular, birleştirici yapıcı, ortak süsler
 import * as THREE from 'three';
+import { HAFIF } from './durum.js';
 
 // ---------- rastgele ----------
 export function rng(tohum = 1) {
@@ -11,13 +12,15 @@ export function rng(tohum = 1) {
 const dokuOnbellek = new Map();
 function tuvalDoku(anahtar, boyut, ciz, { tekrar = true, srgb = true } = {}) {
   if (dokuOnbellek.has(anahtar)) return dokuOnbellek.get(anahtar);
+  // hafif sürüm: dokular küçük (ekran kartı belleği ~16 kat az); yazılar okunur kalsın diye biraz daha büyük
+  if (HAFIF) boyut = Math.min(boyut, anahtar.startsWith('yazi') ? 256 : 128);
   const cv = document.createElement('canvas'); cv.width = cv.height = boyut;
   const g = cv.getContext('2d');
   ciz(g, boyut, rng(anahtar.length * 977 + boyut));
   const t = new THREE.CanvasTexture(cv);
   if (tekrar) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = HAFIF ? 1 : 8;
   dokuOnbellek.set(anahtar, t);
   return t;
 }

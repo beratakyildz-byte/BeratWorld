@@ -8,7 +8,7 @@
 <meta name="description" content="Tarayıcıda 2–4 kişilik FPS. Oda kur, kodu arkadaşına at; kılıçtan lazere 24 silahla düello yap.">
 <meta name="theme-color" content="#0f1720">
 <link rel="icon" href="onizleme.jpg">
-<link rel="stylesheet" href="stil.css?v=9">
+<link rel="stylesheet" href="stil.css?v=11">
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
 <script src="lib/peerjs.min.js?v=1"></script>
 </head>
@@ -74,6 +74,7 @@
     <div class="altSatir">
       <button id="btnAyar" class="kucuk">Ayarlar</button>
       <button id="btnKredi" class="kucuk">Emeği geçenler</button>
+      <a class="surumLink" href="hafif.html">Oyun yavaş mı açılıyor? Hafif sürüm →</a>
       <span id="mobilUyari" hidden>Bu oyun bilgisayarda klavye ve fareyle oynanır.</span>
     </div>
   </div>
@@ -107,8 +108,8 @@
         <details><summary>Tek tek silah aç / kapat</summary><div id="secSilahlar"></div></details>
       </section>
       <section class="lobiSag">
-        <h3>KARAKTERİN</h3>
-        <div id="lobiKarakter" class="karakterler"></div>
+        <h3 class="hafifGizle">KARAKTERİN</h3>
+        <div id="lobiKarakter" class="karakterler hafifGizle"></div>
         <h3>SİLAHIN</h3>
         <div id="lobiDonanim"></div>
         <p class="modNot" id="lobiDonanimNot" hidden>Bu modda silahları oyun verir: herkes aynı sırayla, aynı silahlarla oynar.</p>
@@ -187,6 +188,6 @@
 
 <div id="yukleniyor" class="katman"><div class="yukKutu"><h1>ÇAĞLAR ARASI</h1><div class="yukCubuk"><i id="yukDolu"></i></div><p id="yukYazi">Yükleniyor…</p></div></div>
 <script>setTimeout(function () { var y = document.getElementById('yukleniyor'); if (y && !window.CA) document.getElementById('yukYazi').textContent = 'Oyun dosyaları yüklenemedi. Sayfayı yenile; olmazsa Chrome ya da Edge ile aç.'; }, 15000);</script>
-<script type="module" src="js/ana.js?v=9"></script>
+<script type="module" src="js/ana.js?v=11"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ import { KARAKTERLER, KARAKTER, portre } from './karakterModel.js';
 import { kacis } from './arayuz.js';
 import { evMi, takimli, takimSecimli } from './kural.js';
 import { MOD_LISTESI, MOD_VARSAYILAN, modBilgi, takimBilgi } from './modlar/modlar.js';
+import { HAFIF } from './durum.js';
 import { SILAH_SIRASI } from './modlar/silahYarisi.js';
 
 const $ = (id) => document.getElementById(id);
@@ -195,7 +196,7 @@ export function lobiCiz() {
     kural.appendChild(sat);
   }
   // donanım (silahı oyunun verdiği modlarda gizli)
-  karakterCiz($('lobiKarakter'));
+  if (!HAFIF) karakterCiz($('lobiKarakter')); // hafif sürümde tek karakter: seçim yok
   const donSec = mb.donanimSecimi !== false;
   $('lobiDonanim').hidden = !donSec;
   $('lobiDonanimNot') && ($('lobiDonanimNot').hidden = donSec);

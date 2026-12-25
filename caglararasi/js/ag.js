@@ -8,6 +8,8 @@ const ICE = {
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    // UDP'nin kapalı olduğu cihaz/ağlar için TCP üzerinden röle denemeleri
+    { urls: ['turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' },
   ],
   sdpSemantics: 'unified-plan',
 };
@@ -19,7 +21,7 @@ export const HATA = {
   tarayici: 'Tarayıcın birlikte oynamayı desteklemiyor. Chrome, Edge ya da Firefox dene.',
   sunucu: 'Eşleştirme servisine ulaşılamadı. İnternetini kontrol edip tekrar dene.',
   oda: 'Bu kodla açık bir oda yok. Kodu kontrol et, arkadaşının oyunu da açık olsun.',
-  baglanti: 'Oda bulundu ama bağlantı kurulamadı. Biriniz mobil internetteyse Wi-Fi ile deneyin.',
+  baglanti: 'Oda bulundu ama bağlantı kurulamadı.',
   dolu: 'Oda dolu. En fazla 4 kişi oynayabilir.',
   surum: 'Oyun sürümleriniz farklı. İkiniz de sayfayı Ctrl+F5 ile yenileyin.',
   kopuk: 'Kurucuyla bağlantı koptu.',
@@ -28,7 +30,18 @@ export const HATA = {
 };
 
 const bekle = (ms) => new Promise(r => setTimeout(r, ms));
-const hata = (kod) => Object.assign(new Error(kod), { kod });
+const hata = (kod, ayrinti = '') => Object.assign(new Error(kod), { kod, ayrinti });
+// Bağlantı kurulamadığında bu cihazın hangi yolları bulabildiğine göre açıklama:
+// host = aynı ağdaki doğrudan yol, srflx = internetteki adres (STUN), relay = röle sunucusu (TURN)
+function baglantiAyrintisi(tipler) {
+  const v = (t) => tipler.has(t) ? '✓' : '✗';
+  const iz = `(yerel ${v('host')} · dış ${v('srflx')} · röle ${v('relay')})`;
+  if (!tipler.has('srflx') && !tipler.has('relay'))
+    return `Bu cihaz internete WebRTC ile çıkamıyor: büyük olasılıkla VPN, reklam engelleyici/gizlilik eklentisi ya da tarayıcının WebRTC koruması (Brave, Opera) engelliyor. VPN'i kapatıp gizli sekmede ya da Chrome/Edge ile dene. ${iz}`;
+  if (!tipler.has('relay'))
+    return `Aynı ağda doğrudan bağlantı kurulamadı ve röle sunucusuna ulaşılamadı. Ağ, cihazların birbirini görmesini engelliyor olabilir (misafir, okul ya da iş ağı). Herkes kurucunun telefonundaki hotspot'a bağlanıp denesin. ${iz}`;
+  return `Röle üzerinden bile bağlanılamadı; kurucunun ağı ya da güvenlik duvarı engelliyor olabilir. Başka biri odayı kurup deneyin. ${iz}`;
+}
 export const temizAd = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14) || 'Oyuncu';
 export const kodDuzelt = (s) => String(s || '').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^A-Z]/g, '').slice(0, 5);
 
@@ -124,16 +137,20 @@ export class Ag {
     return new Promise((tamam, red) => {
       let bitti = false, p = null, c = null, acildi = false;
       const son = (f, yik = true) => { if (bitti) return; bitti = true; clearTimeout(zaman); if (yik && p) p.destroy(); f(); };
-      const zaman = setTimeout(() => son(() => red(hata(acildi ? 'baglanti' : 'oda'))), 24000);
+      const tipler = new Set();
+      const bHata = () => hata('baglanti', baglantiAyrintisi(tipler));
+      const zaman = setTimeout(() => son(() => red(acildi ? bHata() : hata('oda'))), 24000);
       this._peer().then((pp) => {
         p = pp;
         if (bitti) return p.destroy();
         p.on('error', (e) => { if (e.type === 'peer-unavailable') son(() => red(hata('oda'))); });
         c = p.connect(ONEK + kod, { reliable: true, serialization: 'json' });
+        // bu cihazın bulduğu bağlantı yollarını topla (hata olursa açıklamak için)
+        try { c.peerConnection?.addEventListener('icecandidate', (e) => { const cd = e.candidate; const t = cd?.type || / typ (\w+)/.exec(cd?.candidate || '')?.[1]; if (t) tipler.add(t); }); } catch { }
         setTimeout(() => { acildi = true; }, 5000);
         c.on('open', () => { acildi = true; c.send(ilk); });
-        c.on('close', () => son(() => red(hata('baglanti'))));
-        c.on('error', () => son(() => red(hata('baglanti'))));
+        c.on('close', () => son(() => red(bHata())));
+        c.on('error', () => son(() => red(bHata())));
         c.on('data', (m) => {
           if (bitti) return;
           if (m && m.k === 'red') son(() => red(hata(m.n in HATA ? m.n : 'baglanti')));

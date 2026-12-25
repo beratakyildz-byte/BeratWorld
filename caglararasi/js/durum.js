@@ -35,7 +35,10 @@ export const G = {
   sahne: null, kamera: null, renderer: null, el: null, efekt: null, ses: null, ui: null, mermiler: null,
 };
 
-const AYAR_ANAHTAR = 'caglararasi_ayar_v2';
+// Hafif sürüm (hafif.html): eski bilgisayarlar için. Hazır 3B model dosyası yok, tek kodla çizilen karakter,
+// grafik her zaman "çok düşük". Ayarları ayrı saklanır (ad, renk, fare hassasiyeti normal sürümden alınır).
+export const HAFIF = !!globalThis.CA_HAFIF;
+const AYAR_ANAHTAR = HAFIF ? 'caglararasi_hafif_ayar_v1' : 'caglararasi_ayar_v2';
 export const ayar = Object.assign({
   ad: '', renk: RENKLER[0], has: 1, adsHas: 0.75, fov: 90, ses: 0.8, kan: true, ters: false, nisanRenk: '#ffffff', kalite: 'orta',
   donanim: { ana: 'taarruz', yakin: 'bicak' }, karakter: ['k_kahraman', 'k_kovboy', 'k_sovalye', 'k_savasci', 'k_android', 'k_gezgin'][(Math.random() * 6) | 0],
@@ -43,7 +46,9 @@ export const ayar = Object.assign({
 }, (() => {
   try {
     const eski = JSON.parse(localStorage.getItem('caglararasi_ayar_v1')) || {};
-    return { ...eski, ...(JSON.parse(localStorage.getItem(AYAR_ANAHTAR)) || {}) };
+    const normal = HAFIF ? (JSON.parse(localStorage.getItem('caglararasi_ayar_v2')) || {}) : {};
+    return { ...eski, ...normal, ...(JSON.parse(localStorage.getItem(AYAR_ANAHTAR)) || {}) };
   } catch { return {}; }
 })());
+if (HAFIF) ayar.kalite = 'cokdusuk';
 export function ayarKaydet() { try { localStorage.setItem(AYAR_ANAHTAR, JSON.stringify(ayar)); } catch { } }

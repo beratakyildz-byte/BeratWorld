@@ -449,9 +449,9 @@ function hazirModel(id) {
 
 // ---------- simgeler (kartlar ve leş akışı) ----------
 const SIMGE = new Map();
-export function simgeleriUret(renderer, idler) {
+export function simgeleriUret(renderer, idler, { hazirla = null, samples = 4 } = {}) {
   const W = 256, Hh = 112;
-  const hedef = new THREE.WebGLRenderTarget(W, Hh, { samples: 4 });
+  const hedef = new THREE.WebGLRenderTarget(W, Hh, { samples });
   const sahne = new THREE.Scene();
   sahne.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 3.4));
   const g = new THREE.DirectionalLight(0xffffff, 2.6); g.position.set(2, 3, 1); sahne.add(g);
@@ -465,6 +465,7 @@ export function simgeleriUret(renderer, idler) {
     const m = silahModeli(id);
     const kok = new THREE.Group(); kok.add(m.grup); sahne.add(kok);
     if (id === 'yumruk') { const y = yumrukSimge(); kok.add(y); }
+    hazirla?.(kok); // hafif sürüm: ucuz malzemeye çevir
     kok.rotation.y = Math.PI / 2; // -Z ileri → ekranda sola baksın
     if (m.yay) kok.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
     kok.updateMatrixWorld(true);

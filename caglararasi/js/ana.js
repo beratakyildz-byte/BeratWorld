@@ -1,6 +1,6 @@
 // Çağlar Arası · Menü ve ekran geçişleri
 import * as O from './oyun.js';
-import { G, ayar, ayarKaydet, RENKLER, SABIT } from './durum.js';
+import { G, ayar, ayarKaydet, RENKLER, SABIT, HAFIF } from './durum.js';
 import { HATA, kodDuzelt } from './ag.js';
 import { lobiCiz, lobiBagla, sonucCiz, SAYI_SINIR, sayiKenet } from './lobi.js';
 import { modBilgi, takimBilgi } from './modlar/modlar.js';
@@ -91,7 +91,7 @@ $('btnKatil').onclick = async () => {
   if (kod.length !== 5) { durum('Oda kodu 5 harfli olmalı.', true); kodGir.focus(); return; }
   if (iframede) { durum(HATA.yok, true); return; }
   dugmeler(false); durum('Odaya bağlanılıyor…');
-  try { await O.odayaKatil(kod); durum(''); } catch (e) { durum(HATA[e.kod] || HATA.baglanti, true); }
+  try { await O.odayaKatil(kod); durum(''); } catch (e) { durum((HATA[e.kod] || HATA.baglanti) + (e.ayrinti ? ' ' + e.ayrinti : ''), true); }
   dugmeler(true);
 };
 
@@ -216,8 +216,15 @@ O.ayarUygula();
 
 lobiBagla();
 window.CA = O.icerik;
+// hafif sürüm: model dosyası indirilmez, silahlar ve karakter kodla çizilir; grafik ayarı sabit
+if (HAFIF) {
+  document.body.classList.add('hafif');
+  $('secKalite').closest('.satir').hidden = true;
+  $('kaliteNot').textContent = 'Hafif sürüm: grafik en düşükte sabit, çözünürlük kare hızına göre kendiliğinden ayarlanır.';
+  $('btnKredi').hidden = true;
+}
 // hazır modeller: yüklenmezse kodla kurulan modellerle devam
-{
+if (!HAFIF) {
   const dolu = $('yukDolu'), yazi = $('yukYazi');
   let sa = 0, ka = 0;
   const yaz = () => { const t = sa + ka, n = 24; dolu.style.width = Math.round(t / n * 100) + '%'; yazi.textContent = sa < 18 ? `Silahlar hazırlanıyor · ${sa}/18` : `Karakterler hazırlanıyor · ${ka}/6`; };
@@ -226,6 +233,6 @@ window.CA = O.icerik;
     new Promise(r => setTimeout(r, 60000)),
   ]);
 }
-O.vitrinKur();
+if (!HAFIF) O.vitrinKur();
 G.ui.ekran('menu');
 $('yukleniyor').hidden = true;

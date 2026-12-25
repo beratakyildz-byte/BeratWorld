@@ -463,3 +463,10 @@ body.mobil #olumEkrani img, body.mobil #olumYazi img { max-height: 40px; }
 #flasPerde[hidden] { display: none; }
 .dkDugme[data-id="flas"].hazir { background: rgba(255,236,150,calc(var(--dkOpak, .75) * .7)); color: #2a2100; border-color: #fff3b0; }
 .dkDugme[data-id="donus"] { background: rgba(79,209,165,calc(var(--dkOpak, .75) * .55)); }
+/* ---------- hafif sürüm ---------- */
+body.hafif .hafifGizle { display: none !important; }
+body.hafif { background: #0f1720 url('onizleme.jpg') center / cover no-repeat; }
+body.hafif:not(.macta) #sahne { visibility: hidden; }
+.hafifRozet { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #ffb703; color: #1a1300; font: 700 12px/1.4 system-ui, sans-serif; letter-spacing: .08em; }
+.surumLink { color: #ffcf7a; font-size: 13px; text-decoration: none; border-bottom: 1px dashed rgba(255,207,122,.5); }
+.surumLink:hover { color: #fff; }

@@ -1,7 +1,8 @@
 // Çağlar Arası · Oyun çekirdeği: çizim, harita yükleme, oyuncular, ağ mesajları, kamera, HUD, akış
 import * as THREE from 'three';
+import { dokulariTemizle } from './insa.js';
 import * as D from './dunya.js';
-import { G, SABIT, ayar, ayarKaydet, simdi, r2, r3, kenet, aciFark, sayiMi, diziMi, ileriYon, normal, TAKIM, RENKLER, BOT_SINIR } from './durum.js';
+import { G, SABIT, ayar, ayarKaydet, simdi, r2, r3, kenet, aciFark, sayiMi, diziMi, ileriYon, normal, TAKIM, RENKLER, BOT_SINIR, HAFIF } from './durum.js';
 import { SILAH, SILAHLAR, silahNo, acikSilahlar } from './silahlar.js';
 import { Efektler } from './efekt.js';
 import { Ses } from './ses.js';
@@ -34,7 +35,26 @@ G.haritaListesi = Object.keys(HARITALAR);
 // ---------- çizim kurulumu ----------
 const tuval = document.getElementById('sahne');
 // Çok düşük kalitede kenar yumuşatma kapalı (bu ayar ancak sayfa açılırken seçilebiliyor)
-const renderer = new THREE.WebGLRenderer({ canvas: tuval, antialias: ayar.kalite !== 'cokdusuk', powerPreference: 'high-performance' });
+// 3B çizim açılamazsa (eski ekran kartı / sürücü, WebGL 2 yok) açık bir mesaj göster
+function webglYok(e) {
+  const y = document.getElementById('yukleniyor');
+  if (y) y.innerHTML = `<div style="max-width:520px;margin:auto;padding:24px;text-align:center;color:#eef3f8;font:16px/1.5 system-ui,sans-serif">
+    <h2 style="margin:0 0 10px;font:700 22px system-ui">Bu bilgisayarda 3B çizim açılamadı</h2>
+    <p>Tarayıcın ya da ekran kartı sürücün WebGL 2'yi desteklemiyor veya kapalı. Şunları dene:</p>
+    <p style="text-align:left">• Chrome ya da Edge'in güncel sürümünü kullan.<br>• Tarayıcı ayarlarında "Kullanılabilir olduğunda donanım hızlandırmayı kullan"ı aç.<br>• Ekran kartı sürücünü güncelle.</p>
+    <p style="opacity:.6;font-size:13px">${String(e?.message || e).replace(/[<>&]/g, '')}</p></div>`;
+  throw e;
+}
+let renderer, baglamKayip = false;
+// ekran kartı sürücüsü sıfırlanırsa (eski ekran kartlarında olur) tarayıcı çizimi geri getirsin; oyun beklesin
+tuval.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); baglamKayip = true;
+  try { G.ui?.ipucu('Ekran kartı sıfırlandı, görüntü geri getiriliyor…', 6); } catch { }
+}, false);
+tuval.addEventListener('webglcontextrestored', () => { baglamKayip = false; try { kaliteUygula(); G.ui?.ipucu('Görüntü geri geldi', 2); } catch { } }, false);
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: tuval, antialias: ayar.kalite !== 'cokdusuk', powerPreference: HAFIF ? 'default' : 'high-performance', stencil: false });
+} catch (e) { webglYok(e); }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.autoClear = false;
@@ -47,6 +67,7 @@ const sonIslem = new SonIslem(renderer, sahne, kamera, el.sahne, el.kamera);
 let ortamDoku = null;
 // metal ve parlak yüzeyler için ortam haritası
 (function ortamHaritasi() {
+  if (HAFIF) return; // hafif sürümde yansıma haritası hiç kurulmaz
   const pm = new THREE.PMREMGenerator(renderer);
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
@@ -71,7 +92,7 @@ const { ui, ses, efekt } = G;
 // Çok düşük ("düşüğün de düşüğü"): ekran çözünürlüğün %45–85'i arasında kendiliğinden ayarlanan çizim,
 // kenar yumuşatma/gölge/son işlem yok, ucuz (Lambert) malzemeler, nokta ışıkları ve yansıma haritası kapalı,
 // daha kısa görüş mesafesi ve daha az efekt parçacığı.
-let cozOlcek = 0.65;
+let cozOlcek = HAFIF ? 0.55 : 0.65;
 const cokDusuk = () => ayar.kalite === 'cokdusuk';
 export function kaliteUygula() {
   const q = ayar.kalite, cok = q === 'cokdusuk';
@@ -174,7 +195,9 @@ export function haritaYukle(id) {
   if (vitrin && id !== 'otopark') vitrinKaldir();
   if (haritaGrup) {
     sahne.remove(haritaGrup);
-    haritaGrup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
+    haritaGrup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } if (o.userData.ozgunMalz) (Array.isArray(o.userData.ozgunMalz) ? o.userData.ozgunMalz : [o.userData.ozgunMalz]).forEach(m => { m.dispose(); _ucuzMalz.delete(m); }); });
+    // hafif sürüm: önceki haritanın dokularını ekran kartı belleğinden at (harita değiştikçe birikmesin)
+    if (HAFIF) dokulariTemizle();
   }
   haritaGrup = new THREE.Group(); sahne.add(haritaGrup);
   const tanim = H.kur(haritaGrup);
@@ -1474,6 +1497,9 @@ function suAltiKontrol() {
   if (alt !== suAltiDurum) { suAltiDurum = alt; suAltiEl?.classList.toggle('acik', alt); }
 }
 function ciz() {
+  if (HAFIF && G.durum !== 'mac') return; // hafif sürümde menüler resimli arka planla: 3B çizim yok
+  if (HAFIF && !baglamKayip) { malzemeTara(sahne, true); malzemeTara(el.sahne, true); } // ağır (PBR) gölgelendirici hiç derlenmesin
+  if (baglamKayip) return;
   suAltiKontrol();
   sonIslem.ciz(G.durum === 'mac' && G.ben && G.ben.canli && G.mac?.basladi);
 }
@@ -1658,7 +1684,7 @@ function temizle() {
 }
 
 let simgelerHazir = false;
-function simgeHazirla() { if (simgelerHazir) return; simgelerHazir = true; try { simgeleriUret(renderer, SILAHLAR.map(s => s.id)); } catch (e) { console.warn('simge', e); } try { portreleriUret(renderer); } catch (e) { console.warn('portre', e); } }
+function simgeHazirla() { if (simgelerHazir) return; simgelerHazir = true; try { simgeleriUret(renderer, SILAHLAR.map(s => s.id), HAFIF ? { hazirla: (o) => malzemeTara(o, true), samples: 0 } : {}); } catch (e) { console.warn('simge', e); } if (!HAFIF) try { portreleriUret(renderer); } catch (e) { console.warn('portre', e); } }
 
 function benOlustur(no) {
   const b = kisiYap(no, temizAd(ayar.ad), ayar.renk, false, true, ayar.karakter);
