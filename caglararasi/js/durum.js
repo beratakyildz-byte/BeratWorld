@@ -20,7 +20,7 @@ export const ZORLUK = {
   orta: { ad: 'Orta', sapma: 0.045, tepki: 0.5, donus: 4.0, aralikCarpan: 1.2 },
   zor: { ad: 'Zor', sapma: 0.026, tepki: 0.3, donus: 6.5, aralikCarpan: 1.0 },
 };
-export const SABIT = { OLUM_SURE: 3, KORUMA: 1.5, YENI_BEKLE: 4, YENI_HIZ: 50, SONUC_SURE: 14, GERI_SAYIM: 5, HIZ_YURU: 5.2, HIZ_KOS: 7.6, HIZ_EGIK: 2.6 };
+export const SABIT = { OLUM_SURE: 3, KORUMA: 1.5, YENI_BEKLE: 4, YENI_HIZ: 50, SONUC_SURE: 10, GERI_SAYIM: 5, HIZ_YURU: 5.2, HIZ_KOS: 7.6, HIZ_EGIK: 2.6 };
 
 // Tüm modüllerin paylaştığı durum
 export const G = {

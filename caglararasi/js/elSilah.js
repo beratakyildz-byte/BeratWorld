@@ -241,8 +241,10 @@ export class ElSilah {
       const id = this.id;
       if (id === 'bicak') { r.y += v * 0.55; tp.x = v * 0.12; tp.z = -Math.max(0, -v) * 0.08; tr.z += -0.5 * Math.abs(Math.min(v, 0)); }
       else if (id === 'balta') { tr.x += v * 1.1; tp.y = v * 0.12; tp.z = -Math.max(0, -v) * 0.15; }
-      else if (id === 'kilic') { tr.z += v * 0.9; tr.x += v * 0.6; tp.x = v * 0.12; tp.y = v * 0.06; }
-      else if (id === 'pala' || id === 'enerjiKilici') { r.y += v * 0.9; tr.z += -1.2 * Math.abs(Math.min(v, 0)) - 0.3 * Math.max(0, v); tp.x = v * 0.15; }
+      // kılıçlar da baltalar gibi yukarıdan aşağı keser (her birinin küçük bir eğimi var)
+      else if (id === 'kilic') { tr.x += v * 1.2; tr.z += v * 0.12; tp.y = v * 0.13; tp.z = -Math.max(0, -v) * 0.17; tp.x = -Math.max(0, -v) * 0.04; }
+      else if (id === 'pala') { tr.x += v * 1.15; tr.z += v * 0.18; tp.y = v * 0.11; tp.z = -Math.max(0, -v) * 0.14; }
+      else if (id === 'enerjiKilici') { tr.x += v * 1.25; tr.z += v * 0.08; tp.y = v * 0.13; tp.z = -Math.max(0, -v) * 0.18; }
       else if (id === 'yumruk') this.yumrukItme = Math.max(0, -v) * 0.3;
     }
     if (d.vurus == null) this.yumrukItme = 0;
@@ -254,6 +256,13 @@ export class ElSilah {
       tp.z = geri * 0.18; tr.x += -geri * 0.3;
     }
     // yay germe: yay ileri, sağ el kirişte
+    if (this.tanim.tutus === 'yay') {
+      // çekerken ve nişanda yay yatırılır: yere neredeyse paralel, hafif eğimli (~18°)
+      const yat = Math.max(d.cekme || 0, (d.ads || 0) * 0.85);
+      this.yayYat = (this.yayYat || 0) + (yat - (this.yayYat || 0)) * Math.min(1, dt * 9);
+      // yay biraz aşağıda ve solda kalır: üst kol sağa uzanır, nişangâhın altından geçer
+      tr.z += (-1.3 - tr.z) * this.yayYat; p.y -= 0.06 * this.yayYat; p.x -= 0.025 * this.yayYat;
+    }
     if (this.tanim.tutus === 'yay') { p.z -= d.cekme * 0.05; r.z += Math.sin(performance.now() * 0.011) * d.titreme * 0.02; r.x += Math.sin(performance.now() * 0.017) * d.titreme * 0.015; }
     // atılma
     if (d.atilma > 0) { r.x -= d.atilma * 0.3; p.z -= d.atilma * 0.1; }

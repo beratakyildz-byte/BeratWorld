@@ -26,7 +26,7 @@ ekle({
 });
 ekle({
   id: 'pala', ad: 'Gladyus', donem: 'yakin', sinif: 'yakin', tur: 'yakin', tutus: 'kilic',
-  etiket: 'Yakın dövüş', aciklama: 'Geniş yatay savurma; yan yana iki kişiyi birden vurabilir.',
+  etiket: 'Yakın dövüş', aciklama: 'Yukarıdan aşağı geniş kesiş; yan yana iki kişiyi birden vurabilir.',
   yakin: { menzil: 2.25, aci: 1.1, hasar: 55, arka: 100, aralik: 0.62, gecikme: 0.14, cok: true }, hiz: 1.06, puan: [3, 1, 3, 4],
 });
 ekle({

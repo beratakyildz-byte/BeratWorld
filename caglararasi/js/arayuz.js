@@ -21,6 +21,7 @@ export class Arayuz {
     this.odaKutu = $('odaKutu');
     this.ipucuEl = $('ipucu'); this.ipucuT = 0;
     this.durbunEl = $('durbun'); this.noktaEl = $('kirmiziNokta'); this.adsNoktaEl = $('adsNokta');
+    this.modIpucuEl = $('modIpucu'); this.korPerdeEl = $('korPerde'); this.olumBaslikEl = this.olumEl.querySelector('h2'); this.olumKisayolEl = $('olumKisayol');
     this.geriSayimEl = $('geriSayim');
     this.donanimEl = $('donanimPanel'); this.imlec = $('sanalImlec');
     this.sohbetAkis = $('sohbetAkis'); this.sohbetKutu = $('sohbetKutu'); this.sohbetGir = $('sohbetGir');
@@ -36,16 +37,22 @@ export class Arayuz {
     this.nisan.style.opacity = acik ? 1 : 0;
     this.nisan.classList.toggle('yakin', !!yakin);
     this.nisan.classList.toggle('menzilde', !!menzilde);
-    const g = 4 + aralik;
+    const g = 4 + aralik + (this.nisanTepki || 0) * 6;
     const [u, a, s, sg] = this.nisanParca;
     u.style.top = (-g - 9) + 'px'; a.style.top = g + 'px'; s.style.left = (-g - 9) + 'px'; sg.style.left = g + 'px';
   }
 
+  // vuruş işareti: büyükten küçüğe "patlar", kafada sarı, öldürmede kırmızı ve daha uzun
   vurusIsareti(olum, kafa) {
     this.vurus.classList.toggle('olum', !!olum);
+    this.vurus.classList.toggle('kafa', !olum && !!kafa);
     this.vurus.style.opacity = 1;
-    this.vurus.style.transform = `scale(${olum ? 1.35 : kafa ? 1.18 : 1})`;
-    this.vurusT = olum ? 0.35 : 0.16;
+    const son = olum ? 1.35 : kafa ? 1.2 : 1;
+    this.vurus.style.transform = `scale(${son})`;
+    this.vurus.animate?.([{ transform: `scale(${son * 1.75}) rotate(${olum ? 12 : 6}deg)` }, { transform: `scale(${son})` }], { duration: olum ? 170 : 110, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    this.vurusT = olum ? 0.4 : 0.2;
+    // nişangâh da kısa bir an açılır
+    this.nisanTepki = Math.min(1, (this.nisanTepki || 0) + (olum ? 1 : 0.6));
   }
 
   mermi(b) {
@@ -91,10 +98,19 @@ export class Arayuz {
     if (katilAd !== undefined) {
       this.olumYazi.innerHTML = katilAd ? `<b>${kacis(katilAd)}</b> seni ${kafa ? 'kafandan ' : ''}vurdu${silahId && silahId !== 'dusme' ? ` <img src="${simge(silahId, 'beyaz')}" alt="">` : ''}` : 'Kendini harcadın';
     }
-    this.olumSayac.textContent = Math.max(1, Math.ceil(kalan));
+    if (this._olumNot) this.olumSayac.textContent = this._olumNot;
+    else this.olumSayac.textContent = Math.max(1, Math.ceil(kalan));
   }
 
+  // moda özel üst orta alan (değişmedikçe yeniden çizilmez)
+  ustOrtaHtml(h) { if (!this._ayni('ustHtml', h)) { this._son.skor = null; this.ustOrta.innerHTML = h; } }
+  modIpucu(h) { if (!this._ayni('modIpucu', h)) { this.modIpucuEl.innerHTML = h; this.modIpucuEl.hidden = !h; } }
+  korPerde(acik, h = '') { if (!this._ayni('kor', acik + h)) { this.korPerdeEl.hidden = !acik; this.korPerdeEl.innerHTML = h; } }
+  olumKisayol(h) { if (this.olumKisayolEl) this.olumKisayolEl.innerHTML = h; }
+  olumBaslik(t) { if (this.olumBaslikEl) this.olumBaslikEl.textContent = t; }
+  olumNot(t) { this._olumNot = t; this.olumSayac.classList.toggle('not', !!t); if (t) this.olumSayac.textContent = t; }
   skor(d) {
+    this._son.ustHtml = null;
     const anahtar = JSON.stringify([d.takim, d.benLes, d.sinir, d.kalan == null ? -1 : Math.ceil(d.kalan), d.lider, d.liderLes, d.tk, d.benTakim]);
     if (this._ayni('skor', anahtar)) return;
     const zaman = d.kalan == null ? '' : `<span class="zaman">${sure(d.kalan)}</span>`;
@@ -133,9 +149,13 @@ export class Arayuz {
   }
 
   // silah seçim paneli (geri sayım ve ölüm ekranında)
-  donanimGoster(v) {
+  donanimGoster(v, not = '') {
     this.donanimEl.hidden = !v;
-    if (v) { this.donanimDoldur?.(this.donanimEl); this.imlecX = innerWidth / 2; this.imlecY = innerHeight * 0.62; this.imlecCiz(); }
+    if (v) {
+      this.donanimDoldur?.(this.donanimEl);
+      if (not) this.donanimEl.insertAdjacentHTML('afterbegin', `<div class="donanimNot">${kacis(not)}</div>`);
+      this.imlecX = innerWidth / 2; this.imlecY = innerHeight * 0.62; this.imlecCiz();
+    }
     this.imlec.hidden = !v;
   }
   donanimAcik() { return !this.donanimEl.hidden; }
@@ -167,6 +187,7 @@ export class Arayuz {
 
   adim(dt) {
     if (this.vurusT > 0) { this.vurusT -= dt; if (this.vurusT <= 0) this.vurus.style.opacity = 0; }
+    if (this.nisanTepki > 0) this.nisanTepki = Math.max(0, this.nisanTepki - dt * 7);
     if (this.duyuruT > 0) { this.duyuruT -= dt; if (this.duyuruT <= 0) this.duyuruEl.classList.remove('goster'); }
     if (this.ipucuT > 0) { this.ipucuT -= dt; if (this.ipucuT <= 0) this.ipucuEl.classList.remove('goster'); }
     if (this.kanKenarT > 0) { this.kanKenarT -= dt; this.kanKenar.style.opacity = Math.max(0, this.kanKenarT / 0.35).toFixed(2); }

@@ -34,6 +34,25 @@ function izgaraKur() {
   D.izgara = { x0, z0, nx, nz, h, buyuk: D.kutular.filter(b => b.buyuk) };
 }
 
+// Haritaya sonradan kutu ekle / çıkar (saklambaç eşyaları gibi). Izgaraya da işlenir.
+function hucreler(b, f) {
+  const g = D.izgara; if (!g) return;
+  const i0 = Math.max(0, Math.floor((b.min[0] - g.x0) / HUCRE)), i1 = Math.min(g.nx - 1, Math.floor((b.max[0] - g.x0) / HUCRE));
+  const j0 = Math.max(0, Math.floor((b.min[2] - g.z0) / HUCRE)), j1 = Math.min(g.nz - 1, Math.floor((b.max[2] - g.z0) / HUCRE));
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) f(g.h[i + j * g.nx]);
+}
+export function kutuEkle(b) {
+  b.no = D.kutular.length; b.aktif = b.aktif !== false;
+  D.kutular.push(b);
+  hucreler(b, (h) => h.push(b));
+  return b;
+}
+export function kutuSil(b) {
+  const i = D.kutular.indexOf(b);
+  if (i >= 0) D.kutular.splice(i, 1);
+  hucreler(b, (h) => { const j = h.indexOf(b); if (j >= 0) h.splice(j, 1); });
+}
+
 let _sorgu = 0;
 function aday(x0, z0, x1, z1, f) {
   const g = D.izgara;

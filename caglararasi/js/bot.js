@@ -28,8 +28,12 @@ export function botDonanim(k, ana, yakin) {
   k.ai.mermi = {};
   for (const id of [ana, yakin]) if (id && SILAH[id]?.sarjor) k.ai.mermi[id] = SILAH[id].sarjor;
   k.ai.mizrak = 3; k.ai.balta = true;
+  // salgında hayatta kalanların mermisi sınırlı: her silah için birkaç yedek şarjör
+  k.ai.yedek = null;
+  if (G.modDurum?.id === 'salgin' && k.takim === 'm') { k.ai.yedek = {}; for (const id of [ana, yakin]) if (id && SILAH[id]?.sarjor) k.ai.yedek[id] = SILAH[id].sarjor * (G.modDurum.yedek || 3); }
   k.silah = ana || yakin || 'yumruk';
 }
+const mermiBitti = (k, id) => { const ai = k.ai; return !!(ai.yedek && SILAH[id]?.sarjor && (ai.mermi[id] ?? 0) <= 0 && !(ai.yedek[id] > 0)); };
 
 export function botDusun(k, dt) {
   const ai = k.ai, z = ZORLUK[G.oda?.zorluk] || ZORLUK.orta;
@@ -56,7 +60,16 @@ export function botDusun(k, dt) {
     if (en) { if (ai.hedef !== en.no) { ai.hedef = en.no; ai.gordu = G.Z; } ai.sonGorulen = en.poz.slice(); ai.sonGorT = G.Z; }
     else ai.hedef = null;
   }
-  if (ai.doldurT > 0) { ai.doldurT -= dt; if (ai.doldurT <= 0) { const s = SILAH[k.silah]; if (s?.sarjor) ai.mermi[k.silah] = s.sarjor; } }
+  if (ai.doldurT > 0) {
+    ai.doldurT -= dt;
+    if (ai.doldurT <= 0) {
+      const s = SILAH[k.silah];
+      if (s?.sarjor) {
+        if (ai.yedek) { const al = Math.min(s.sarjor - (ai.mermi[k.silah] ?? 0), ai.yedek[k.silah] ?? 0); ai.yedek[k.silah] = (ai.yedek[k.silah] ?? 0) - al; ai.mermi[k.silah] = (ai.mermi[k.silah] ?? 0) + al; }
+        else ai.mermi[k.silah] = s.sarjor;
+      }
+    }
+  }
   const hedef = ai.hedef != null ? G.kisiler.get(ai.hedef) : null;
   let ix = 0, iz = 0, hiz = 4.4 * (SILAH[k.silah]?.hiz || 1);
   k.ads = false; k.durbun = false; k.sarjiyor = false;
@@ -68,6 +81,7 @@ export function botDusun(k, dt) {
     let istenen = ana || yakin || 'yumruk';
     if (mesafe < 2.6 && yakin && !(SILAH[ana]?.sacma)) istenen = yakin;
     if (ana === 'mizrak' && ai.mizrak <= 0) istenen = yakin || 'yumruk';
+    if (istenen === ana && mermiBitti(k, ana)) istenen = yakin || 'yumruk';
     if (istenen === 'balta' && !ai.balta) istenen = 'yumruk';
     if (istenen !== k.silah) { k.silah = istenen; ai.sonraki = Math.max(ai.sonraki, G.Z + 0.35); ai.germe = 0; ai.sarj = 0; }
   }
@@ -121,9 +135,10 @@ export function botDusun(k, dt) {
   }
   // takılınca zıpla
   if (k.duvar && k.yerde && (ix || iz)) { ai.ziplaT += dt; if (ai.ziplaT > 0.4) { k.zipla = true; ai.ziplaT = 0; } } else ai.ziplaT = 0;
-  k.istek = [ix, iz, hiz];
+  k.istek = [ix, iz, hiz * (G.mod?.hiz(k) ?? 1)];
 }
 
+export const botYol = (k, hedefPoz, dt) => yolTakip(k, hedefPoz, dt);
 function yolTakip(k, hedefPoz, dt) {
   const ai = k.ai;
   ai.kontrolT -= dt;
@@ -184,7 +199,7 @@ function botAtesKarar(k, s, z, hata, uz, hedef, dt) {
     botMermi(k, 'mizrak', 'mizrak', s.mermi, 1);
     return;
   }
-  if (s.sarjor && (ai.mermi[s.id] ?? s.sarjor) <= 0) { ai.doldurT = s.doldurma || (s.tekTek ? s.tekTek * s.sarjor : 2); return; }
+  if (s.sarjor && (ai.mermi[s.id] ?? s.sarjor) <= 0) { if (mermiBitti(k, s.id)) { k.silah = k.donanim?.yakin || 'yumruk'; return; } ai.doldurT = s.doldurma || (s.tekTek ? s.tekTek * s.sarjor : 2); return; }
   ai.sonraki = G.Z + ((s.aralik || 0.2) + (s.kurma || 0)) * z.aralikCarpan * (0.85 + Math.random() * 0.4) + (s.otomatik ? 0 : 0.08);
   mermiHarca(k, s);
   if (s.tur === 'mermi') botMermi(k, s.id, s.mermi.tip, s.mermi, 1);

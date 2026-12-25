@@ -2,17 +2,22 @@
 import { SILAH, SILAHLAR, acikSilahlar, hasarCarpani, silahNo } from './silahlar.js';
 import { G, SABIT, r2, r3, kenet, sayiMi, diziMi, normal, BOT_ADLARI, BOT_RENK, BOT_SINIR, TAKIM, ZORLUK, simdi } from './durum.js';
 import * as D from './dunya.js';
-import { botDusun, botHazirla, botDonanim, botYonu } from './bot.js';
+import { botDusun, botHazirla, botDonanim, botYonu, botYol } from './bot.js';
+import { modOlustur, modBilgi } from './modlar/index.js';
+import { nesneKutusu } from './modlar/nesneler.js';
 import {
   olumUygula, dogusUygula, hasarGeldi, atisGorsel, skorUygula, macSonuUygula, isinTara, kisiYap, kisiSil, karakterDegis,
   yakinGorsel, yakinIsabetGorsel, mermiGorselEkle, mermiBitirGorsel, plazmaGorsel, sarjGorsel, lobiGonder, sohbetGoster, alGorsel, lobiyeGec,
+  modDurumUygula, silahVerUygula, takimDegisUygula, dunyaTemizleUygula, nesnelerUygula, nesneUygula, modOlayUygula,
 } from './oyun.js';
 
 export const evMi = () => G.rol === 'ev' || G.rol === 'tek';
 export function yay(m, haric = -1) { if (G.ag && G.rol === 'ev') G.ag.yay(m, haric); }
 export function gonder(no, m) { if (G.ag && G.rol === 'ev') G.ag.gonder(no, m); }
 
-export const takimli = () => G.oda?.mod === 'takim';
+export const takimli = () => modBilgi(G.oda?.mod).takimli;
+// lobide takımı oyuncu mu seçer (Takımlı, Eleme) yoksa mod mu dağıtır (Salgın, Saklambaç)
+export const takimSecimli = () => !!modBilgi(G.oda?.mod).takimSecimi;
 export function dusmanMi(a, b) {
   if (!a || !b || a === b) return false;
   if (takimli() && a.takim && a.takim === b.takim) return false;
@@ -23,11 +28,47 @@ export function istatSifir(k) {
   k.istat = { kafa: 0, yakin: 0, yumruk: 0, ok: 0, uzay: 0, seriMax: 0, silah: {}, uzakLes: 0 };
 }
 
+// ---------- oyun modu ----------
+// Modlar kural.js'i içe aktarmaz; ihtiyaç duydukları işlevler bu api ile verilir.
+export const modApi = {
+  dogur: (k) => dogur(k),
+  macBit: (w) => macBit(w),
+  skorGonder: () => skorGonder(),
+  dusmanMi: (a, b) => dusmanMi(a, b),
+  hasarVer: (...a) => hasarVer(...a),
+  yay: (m, h) => yay(m, h),
+  gonder: (no, m) => gonder(no, m),
+  modYayinla: (d) => { yay({ k: 'md', d }); modDurumUygula(d); },
+  silahVer: (k, don) => silahVer(k, don),
+  takimDegistir: (k, t) => { if (k.takim === t) return; k.takim = t; const m = { k: 'tkd', no: k.no, t }; yay(m); takimDegisUygula(m); },
+  dunyaTemizle: () => { yay({ k: 'mt' }); dunyaTemizleUygula(); },
+  nesnelerKur: (l) => { yay({ k: 'ns', l }); nesnelerUygula(l); },
+  nesneAyarla: (k, n) => { const m = { k: 'nb', no: k.no, t: n ? n.t : -1, o: n ? n.o : 1 }; yay(m); nesneUygula(m); },
+  olay: (o) => { yay({ k: 'mo', o }); modOlayUygula(o); },
+  botYol: (k, h, dt) => botYol(k, h, dt),
+  botTara: (k, id, sapma) => { const s = SILAH[id]; if (s) { k.silah = id; botTarama(k, s, sapma); } },
+  gorusVar: (a, b, haric = null) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); return L < 1e-6 || !D.isinHarita(a, [d[0] / L, d[1] / L, d[2] / L], L - 0.05, haric); },
+};
+// Oyuncuya yeni donanım ver (silah yarışında seviye atlayınca, salgında enfekte olunca): şarjörler dolu gelir
+export function silahVer(k, don) {
+  k.donanim = { ana: don.ana || null, yakin: don.yakin || null };
+  if (k.bot) botDonanim(k, k.donanim.ana, k.donanim.yakin);
+  else k.silah = k.donanim.ana || k.donanim.yakin || 'yumruk';
+  const m = { k: 'sv', no: k.no, don: [k.donanim.ana, k.donanim.yakin] };
+  yay(m); silahVerUygula(m);
+}
+// oyuncunun vuruş kutuları (eşyaya dönüşmüşse eşyanın kutusu)
+export const kisiKutulari = (k, p = k.poz, egik = k.egik) => k.nesne ? [nesneKutusu(k.nesne.t, k.nesne.o, p)] : D.vurusKutulari(p, egik);
+// konumu gönderirken: kilitli eşyanın yönü sabittir
+export const gonderYaw = (k) => (k.nesne && k.kilit && k.nesneYaw != null) ? k.nesneYaw : k.yaw;
+
 // ---------- doğma ----------
 function dogmaSec(k) {
   const H = G.harita;
-  let liste = H.dogma;
-  if (takimli() && k.takim && H.takim?.[k.takim]?.length) liste = H.takim[k.takim];
+  const ozel = G.mod?.dogmaListesi(k);
+  let liste = ozel || H.dogma;
+  if (!ozel && takimli() && k.takim && H.takim?.[k.takim]?.length) liste = H.takim[k.takim];
+  if (liste.length === 1) return liste[0];
   const sirali = liste.map(d => {
     let yakin = 1e9;
     for (const o of G.kisiler.values()) if (o !== k && o.canli && dusmanMi(k, o)) yakin = Math.min(yakin, Math.hypot(o.poz[0] - d[0], o.poz[2] - d[2]));
@@ -49,8 +90,9 @@ export function donanimDuzelt(k) {
 export function dogur(k) {
   const d = dogmaSec(k);
   k.poz = [d[0], d[1] || 0, d[2]]; k.hiz = [0, 0, 0]; k.yaw = Math.atan2(d[0] - (G.harita.merkez?.[0] || 0), d[2] - (G.harita.merkez?.[1] || 0)) + (Math.random() - 0.5) * 0.4; k.pitch = 0;
-  k.canli = true; k.can = 100; k.korumaT = G.Z + SABIT.KORUMA; k.dogusNo++; k.sonHasarT = -99;
-  const don = donanimDuzelt(k);
+  k.canli = true; k.can = G.mod?.canMax(k) ?? 100; k.korumaT = G.Z + SABIT.KORUMA; k.dogusNo++; k.sonHasarT = -99;
+  const ozel = G.mod?.donanim(k);
+  const don = ozel ? (k.donanim = { ana: ozel.ana || null, yakin: ozel.yakin || null }) : donanimDuzelt(k);
   if (k.bot) { botHazirla(k); botDonanim(k, don.ana, don.yakin); }
   else k.silah = don.ana || don.yakin || 'yumruk';
   const m = { k: 'd', no: k.no, p: k.poz.map(r2), y: r3(k.yaw), dg: k.dogusNo, don: [don.ana, don.yakin] };
@@ -64,6 +106,7 @@ export function hasarVer(hedefNo, atanNo, miktar, bolge, yon, silahId, ek = {}) 
   const atan = G.kisiler.get(atanNo);
   if (atan && atan !== h && !dusmanMi(atan, h) && !G.oda?.dostAtesi) return false;
   if (atan && atan !== h && !dusmanMi(atan, h)) miktar *= 0.5;
+  if (G.mod) { miktar = G.mod.hasar(h, atan, miktar, silahId, ek); if (!(miktar > 0)) return false; }
   h.can -= miktar; h.sonHasarT = G.Z;
   const kaynak = atan ? [r2(atan.poz[0]), r2(atan.poz[1] + 1.4), r2(atan.poz[2])] : null;
   if (h.can <= 0) { oldur(h, atan, bolge === 'kafa', yon, silahId, ek); return true; }
@@ -92,13 +135,14 @@ export function oldur(h, atan, kafa, yon, silahId, ek = {}) {
       const uz = Math.hypot(atan.poz[0] - h.poz[0], atan.poz[2] - h.poz[2]);
       i.uzakLes = Math.max(i.uzakLes, uz);
     }
-    if (takimli() && atan.takim) G.mac.takimLes[atan.takim]++;
-  } else if (takimli() && atan?.takim) G.mac.takimLes[atan.takim] = Math.max(0, G.mac.takimLes[atan.takim] - 1);
+    if (G.oda?.mod === 'takim' && atan.takim) G.mac.takimLes[atan.takim]++;
+  } else if (G.oda?.mod === 'takim' && atan?.takim) G.mac.takimLes[atan.takim] = Math.max(0, G.mac.takimLes[atan.takim] - 1);
   const m = {
     k: 'o', kb: h.no, kt: atan ? atan.no : -1, kf: kafa ? 1 : 0, y: (yon || [0, 0, -1]).map(r3), p: h.poz.map(r2), e: h.egik ? 1 : 0,
     s: (Math.random() * 1e9) | 0, ks: atan ? atan.seri : 0, sl: silahId === 'dipcik' ? -1 : silahNo(silahId), pt: ek.patlama ? 1 : 0,
   };
   yay(m); olumUygula(m);
+  G.mod?.oldu(h, atan, silahId, ek);
   skorGonder();
   macKontrol();
 }
@@ -112,22 +156,18 @@ export function skorGonder() {
 function macKontrol() {
   const M = G.mac;
   if (!M || M.bitti || !M.basladi) return;
-  const sinir = G.oda.sinir;
-  if (takimli()) {
-    for (const t of ['k', 'm']) if (M.takimLes[t] >= sinir) return macBit(t);
-  } else {
-    for (const k of G.kisiler.values()) if (k.les >= sinir) return macBit(k.no);
-  }
+  G.mod?.bitisKontrol();
 }
 
 export function macBit(kazanan) {
   const M = G.mac;
-  if (M.bitti) return;
+  if (!M || M.bitti) return;
+  M.bitti = true;
   if (kazanan == null) { // süre bitti
-    if (takimli()) kazanan = M.takimLes.k === M.takimLes.m ? 'berabere' : M.takimLes.k > M.takimLes.m ? 'k' : 'm';
+    if (takimli() && takimSecimli()) kazanan = M.takimLes.k === M.takimLes.m ? 'berabere' : M.takimLes.k > M.takimLes.m ? 'k' : 'm';
     else { const l = [...G.kisiler.values()].sort((a, b) => b.les - a.les || a.olum - b.olum); kazanan = l[0]?.no ?? -1; }
   }
-  const m = { k: 'son', w: kazanan, od: odulHesapla(), tk: [M.takimLes.k, M.takimLes.m] };
+  const m = { k: 'son', w: kazanan, od: odulHesapla(), tk: [M.takimLes.k, M.takimLes.m], md: G.mod?.durum() };
   yay(m); macSonuUygula(m);
 }
 
@@ -180,6 +220,7 @@ export function atisIsle(atanNo, s, o, parcalar) {
   yay(m, atan.ben || atan.bot ? -1 : atanNo);
   if (!atan.ben) atisGorsel(m);
   for (const [no, x] of hasarlar) hasarVer(no, atanNo, x.h, x.bolge, x.d, s.id);
+  if (G.mod) for (const p of parcalar) { const kt = p.kisiNo == null ? p.kutu : null; if (kt?.tur === 'nesne') { G.mod.haritaVurus(atan, kt); break; } }
   botlarDuysun(atan, o);
 }
 
@@ -253,7 +294,7 @@ export function botMermi(k, silahId, tip, m, carpan) {
 
 export function botYakin(k, silahId, hedef) {
   const s = SILAH[silahId];
-  yay({ k: 'ys', no: k.no, t: silahId === 'pala' || silahId === 'enerjiKilici' ? 1 : silahId === 'balta' || silahId === 'kilic' ? 2 : 0 });
+  yay({ k: 'ys', no: k.no, t: ['pala', 'enerjiKilici', 'balta', 'kilic'].includes(silahId) ? 2 : 0 });
   yakinGorsel({ no: k.no, t: silahId === 'pala' ? 1 : silahId === 'balta' ? 2 : 0 });
   const arka = arkadanMi(k, hedef);
   setTimeout(() => {
@@ -358,7 +399,7 @@ export function mermiCarpKurucu(a, b, o) {
   for (const k of G.kisiler.values()) {
     if (!k.canli || (k.no === o.sahip && o.yas < 0.3)) continue;
     if (k.no === o.sahip) continue;
-    for (const bx of D.vurusKutulari(k.poz, k.egik)) {
+    for (const bx of kisiKutulari(k)) {
       const c = D.isinKutu(a, n, bx, en ? en.t : L);
       if (c && (!en || c.t < en.t)) en = { t: c.t, kisiNo: k.no, bolge: bx.bolge };
     }
@@ -401,6 +442,7 @@ export function mermiOlayKurucu(o, c) {
     return;
   }
   // haritaya saplandı
+  if (c.kutu?.tur === 'nesne') G.mod?.haritaVurus(G.kisiler.get(o.sahip), c.kutu);
   const alinabilir = o.tip === 'balta' || o.tip === 'mizrak';
   const m = { k: 'pv', id: o.id, p: nokta, s: 1, y: (c.yon || o.hiz).map(r3), al: alinabilir ? 1 : 0, kt: c.kutu?.no ?? -1 };
   yay(m); mermiBitirGorsel(m);
@@ -456,8 +498,10 @@ export function evAl(m, no) {
     case 'don': if (Array.isArray(m.d)) { k.donanim = { ana: m.d[0], yakin: m.d[1] }; donanimDuzelt(k); } break;
     case 'hz': k.hazir = !!m.v; lobiGonder(); break;
     case 'kr': if (typeof m.kr === 'string') { karakterDegis(k, m.kr); lobiGonder(); } break;
-    case 'tk': if (takimli() && (m.t === 'k' || m.t === 'm')) { k.takim = m.t; k.model?.userData.renkAyarla(TAKIM[m.t].renk); lobiGonder(); } break;
+    case 'tk': if (takimSecimli() && G.durum === 'lobi' && (m.t === 'k' || m.t === 'm')) { k.takim = m.t; k.model?.userData.renkAyarla(TAKIM[m.t].renk); lobiGonder(); } break;
     case 'ss': if (typeof m.m === 'string') { const t = m.m.slice(0, 80); yay({ k: 'ss', no, m: t }); sohbetGoster(no, t); } break;
+    case 'nb': case 'kl': G.mod?.mesaj(k, m); break;
+    case 'tkO': { const r = oyundaTakimDegis(k, m.t); if (r) gonder(no, { k: 'bilgi', m: r }); break; }
   }
 }
 
@@ -469,7 +513,7 @@ function anlikGonder() {
   const kp = G.harita?.kapiDurumu?.() ?? 0;
   for (const e of G.ag.o.values()) {
     const l = [];
-    for (const k of G.kisiler.values()) if (k.no !== e.no) l.push([k.no, r2(k.poz[0]), r2(k.poz[1]), r2(k.poz[2]), r3(k.yaw), r3(k.pitch), bayrak(k), silahNo(k.silah)]);
+    for (const k of G.kisiler.values()) if (k.no !== e.no) l.push([k.no, r2(k.poz[0]), r2(k.poz[1]), r2(k.poz[2]), r3(gonderYaw(k)), r3(k.pitch), bayrak(k), silahNo(k.silah)]);
     const kk = G.kisiler.get(e.no);
     G.ag.gonder(e.no, { k: 's', t: r3(G.Z), l, c: Math.round(kk ? Math.max(0, kk.can) : 100), kp });
   }
@@ -478,21 +522,25 @@ function anlikGonder() {
 export function evGuncelle(dt) {
   const M = G.mac;
   if (M && (G.durum === 'mac' || G.durum === 'sonuc')) {
+    const Md = G.mod;
     if (!M.basladi && G.Z >= M.basZ) {
       M.basladi = true;
-      for (const k of G.kisiler.values()) dogur(k);
       yay({ k: 'bs' });
+      Md.basla();
     }
     if (M.basladi && !M.bitti) {
-      if (G.Z >= M.sonZ) macBit(null);
+      if (Md.sureVar() && G.Z >= M.sonZ) Md.sureBitti();
+      if (!M.bitti) Md.guncelle(dt);
       for (const k of G.kisiler.values()) {
+        if (M.bitti) break;
         if (k.canli) {
-          if (G.Z - k.sonHasarT > SABIT.YENI_BEKLE && k.can < 100) k.can = Math.min(100, k.can + SABIT.YENI_HIZ * dt);
+          const cm = Md.canMax(k);
+          if (Md.canYenile(k) && G.Z - k.sonHasarT > SABIT.YENI_BEKLE && k.can < cm) k.can = Math.min(cm, k.can + SABIT.YENI_HIZ * dt);
           const b = D.bolgede(k.poz[0], k.poz[1] + 0.2, k.poz[2], 'sicak');
           if (b) { k.yanikT = (k.yanikT || 0) + dt; if (k.yanikT > 0.25) { k.yanikT = 0; hasarVer(k.no, k.no, b.hasar * 0.25, 'govde', [0, 1, 0], 'sicak'); } }
           if (k.poz[1] < (G.harita.sinir.yAlt ?? -20)) oldur(k, null, false, [0, 1, 0], 'dusme');
-        } else if (G.Z - k.olumT >= SABIT.OLUM_SURE && k.olumT > -90) dogur(k);
-        if (k.bot && !G.botDur) botDusun(k, dt);
+        } else if (G.Z - k.olumT >= Md.dogusSure(k) && k.olumT > -90 && Md.dogabilir(k)) dogur(k);
+        if (k.bot && !G.botDur && !Md.botDusun(k, dt)) botDusun(k, dt);
       }
       toplamaKontrol();
     }
@@ -511,13 +559,15 @@ function botEkle(takim) {
   const b = kisiYap(no, ad, renk, true, false);
   istatSifir(b); botHazirla(b);
   b.hazir = true;
-  b.takim = takimli() ? (takim || takimSec()) : null;
+  b.takim = takimSecimli() ? (takim || takimSec()) : null;
   if (b.takim) b.model?.userData.renkAyarla(TAKIM[b.takim].renk);
   const acik = acikSilahlar(G.oda.donemler, G.oda.kapali);
   const anaL = acik.filter(id => SILAH[id].sinif === 'ana'), yakinL = acik.filter(id => SILAH[id].sinif === 'yakin');
   b.donanim = { ana: anaL[(Math.random() * anaL.length) | 0] || null, yakin: yakinL[(Math.random() * yakinL.length) | 0] || null };
+  const macta = G.durum === 'mac' && G.mac && !G.mac.bitti;
+  if (macta && G.mod) G.mod.yeniOyuncu(b); // maç sırasında eklenen bot: moda göre takım / seviye
   yay({ k: 'geldi', no, ad, renk, bot: 1, tk: b.takim || null, kr: b.kr });
-  if (G.durum === 'mac' && G.mac?.basladi && !G.mac.bitti) { b.olumT = G.Z - SABIT.OLUM_SURE + 0.5; }
+  if (macta) { b.olumT = G.Z - SABIT.OLUM_SURE + 0.5; G.mod?.yayinla(); }
   return b;
 }
 function botCikar(b) { kisiSil(b.no); yay({ k: 'gitti', no: b.no }); }
@@ -526,7 +576,7 @@ function botCikar(b) { kisiSil(b.no); yay({ k: 'gitti', no: b.no }); }
 export function botlariEsitle() {
   const oda = G.oda;
   const botlar = [...G.kisiler.values()].filter(k => k.bot);
-  if (takimli()) {
+  if (takimSecimli()) {
     const hedef = { k: kenet(oda.botK | 0, 0, BOT_SINIR.takim), m: kenet(oda.botM | 0, 0, BOT_SINIR.takim) };
     oda.botK = hedef.k; oda.botM = hedef.m;
     const say = { k: botlar.filter(b => b.takim === 'k'), m: botlar.filter(b => b.takim === 'm') };
@@ -567,7 +617,7 @@ export function takimSec() {
 }
 
 export function takimlariDengele(sadeceInsan = false) {
-  if (!takimli()) { for (const k of G.kisiler.values()) k.takim = null; return; }
+  if (!takimSecimli()) { for (const k of G.kisiler.values()) k.takim = null; return; }
   for (const k of G.kisiler.values()) if (!k.takim && !k.bot) k.takim = takimSec();
   if (!sadeceInsan) for (const k of G.kisiler.values()) if (!k.takim) k.takim = takimSec();
 }
@@ -578,14 +628,44 @@ export function macBaslatKurucu() {
   let harita = oda.harita;
   if (harita === 'rastgele') { const l = G.haritaListesi.filter(h => h !== 'kutu'); harita = l[(Math.random() * l.length) | 0]; }
   takimlariDengele();
-  for (const k of G.kisiler.values()) { k.les = 0; k.olum = 0; k.seri = 0; k.canli = false; k.olumT = -99; istatSifir(k); if (takimli()) k.model?.userData.renkAyarla(TAKIM[k.takim].renk); }
+  for (const k of G.kisiler.values()) { k.les = 0; k.olum = 0; k.seri = 0; k.canli = false; k.olumT = -99; k.nesne = null; k.kilit = false; k.seviye = 0; istatSifir(k); }
+  G.mod?.temizle();
+  G.mod = modOlustur(modApi, oda);
+  G.mod.hazirla();
   const basZ = G.Z + SABIT.GERI_SAYIM;
-  const m = { k: 'basla', oda, harita, basZ: r3(basZ), sonZ: r3(basZ + oda.sure * 60), t: r3(G.Z), tk: [...G.kisiler.values()].map(k => [k.no, k.takim || null]) };
+  const sure = oda.mod === 'salgin' ? (oda.salginSure || 3) * 60 : (oda.sure || 10) * 60;
+  const m = { k: 'basla', oda, harita, basZ: r3(basZ), sonZ: r3(basZ + sure), t: r3(G.Z), tk: [...G.kisiler.values()].map(k => [k.no, k.takim || null]) };
   yay(m);
+  G.mod.yayinla();
   return m;
 }
 
+// maç sırasında takım değiştir (Takımlı ve Eleme). Hata varsa açıklama döner.
+export function oyundaTakimDegis(k, t) {
+  const M = G.mac;
+  if (!M || M.bitti || !takimSecimli() || (t !== 'k' && t !== 'm') || k.takim === t) return null;
+  const eleme = G.oda.mod === 'eleme', faz = G.mod?.faz;
+  if (eleme && k.canli && faz === 'tur') return 'Tur sürerken takım değiştiremezsin; ölünce ya da tur arasında değiştir.';
+  modApi.takimDegistir(k, t);
+  // canlıysa yeni takımının doğuş noktasına alınır (leş/ölüm sayılmaz); ölüyse yeni takımda doğar
+  if (k.canli && M.basladi && (!eleme || faz === 'hazir')) dogur(k);
+  if (eleme) G.mod?.yayinla();
+  lobiGonder();
+  return null;
+}
+// kurucu maç sırasında süreyi ya da skor sınırını değiştirdi
+export function macAyarDegis(yama) {
+  const M = G.mac;
+  if (!M || M.bitti) return;
+  const mod = G.oda.mod;
+  if ('sure' in yama && (mod === 'tek' || mod === 'takim' || mod === 'silahYarisi')) M.sonZ = M.basZ + yama.sure * 60;
+  if ('salginSure' in yama && mod === 'salgin') M.sonZ = M.basZ + yama.salginSure * 60;
+  yay({ k: 'mz', sonZ: M.sonZ, oda: G.oda });
+  if (M.basladi && 'sinir' in yama) G.mod?.bitisKontrol();
+}
+
 export function lobiyeDon() {
+  G.mod?.temizle(); G.mod = null;
   for (const k of G.kisiler.values()) { k.hazir = !!k.bot || k.ben; }
   yay({ k: 'lobiDon' });
   lobiyeGec();

@@ -102,18 +102,6 @@ export class Ses {
     this._ton(h, t + 0.09, 0.05, 5600, 5000, { tip: 'triangle', ses: 0.25 });
   }
 
-  vurus(kafa) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime, h = this._cikis(null, 0.6);
-    if (kafa) {
-      this._ton(h, t, 0.22, 2400, 2350, { ses: 0.5 });
-      this._ton(h, t, 0.18, 3600, 3550, { ses: 0.25 });
-    } else {
-      this._gurultu(h, t, 0.035, { tip: 'bandpass', f: 3800, q: 2, ses: 0.9 });
-      this._ton(h, t, 0.04, 1800, 1500, { tip: 'triangle', ses: 0.3 });
-    }
-  }
-
   oldurme() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, h = this._cikis(null, 0.7);
@@ -122,22 +110,57 @@ export class Ses {
     this._ton(h, t + 0.08, 0.35, 1980, 1960, { ses: 0.16 });
   }
 
-  // parçalanma: patlama + ıslak sıçrama + çatırtı
+  // parçalanma: bir yaratığın bir anda parçalara ayrılması. Patlama gürlemesi yok;
+  // ıslak yırtılma, şapırtı, kemik çıtırtısı, kısa bir et tokluğu ve yere düşen parçaların ıslak şaplamaları.
   parcalan(poz) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, h = this._cikis(poz, 1.0);
-    this._ton(h, t, 0.45, 95, 30, { ses: 1.0, atak: 0.004 });
-    this._gurultu(h, t, 0.5, { tip: 'lowpass', f: 900, f2: 120, ses: 0.9, atak: 0.003 });
-    for (let k = 0; k < 5; k++) {
-      const tt = t + 0.01 + k * 0.035 + Math.random() * 0.02;
-      this._gurultu(h, tt, 0.09 + Math.random() * 0.06, { tip: 'bandpass', f: 500 + Math.random() * 900, q: 1.5, f2: 200, ses: 0.55 });
+    const c = this.ctx, t = c.currentTime, h = this._cikis(poz, 1.5);
+    const R = Math.random;
+    // 1) yırtılma: art arda çok kısa, ıslak çıtırtılar (deri ve kas kopuyor)
+    for (let k = 0; k < 16; k++) {
+      const tt = t + k * (0.008 + R() * 0.007);
+      this._gurultu(h, tt, 0.012 + R() * 0.018, { tip: 'bandpass', f: 900 + R() * 2600, q: 2.5 + R() * 3, ses: 0.35 + R() * 0.4, atak: 0.001 });
     }
-    this._gurultu(h, t, 0.12, { tip: 'highpass', f: 2500, ses: 0.4 });
-    // dökülen parçaların tıkırtısı
-    for (let k = 0; k < 7; k++) {
-      const tt = t + 0.35 + Math.random() * 0.8;
-      this._gurultu(h, tt, 0.05, { tip: 'bandpass', f: 700 + Math.random() * 1500, q: 2, ses: 0.25 * Math.random() + 0.08 });
+    // 2) şapırtı: formantı kayan ıslak gürültü ("şlop") — iki katman
+    for (const [d, f0, f1, f2, sure, ses] of [[0.0, 420, 1500, 380, 0.26, 0.9], [0.05, 260, 900, 220, 0.32, 0.7]]) {
+      const src = c.createBufferSource(); src.buffer = this.gurultu;
+      const fl = c.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 5;
+      fl.frequency.setValueAtTime(f0, t + d); fl.frequency.linearRampToValueAtTime(f1, t + d + sure * 0.3); fl.frequency.exponentialRampToValueAtTime(f2, t + d + sure);
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(ses, t + d + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d + sure);
+      src.connect(fl); fl.connect(g); g.connect(h); src.start(t + d, R()); src.stop(t + d + sure + 0.05);
     }
+    // 3) et tokluğu: kısa, yumuşak gövde vuruşu (gürleme değil)
+    this._ton(h, t, 0.11, 150, 75, { ses: 0.55, atak: 0.003 });
+    this._gurultu(h, t, 0.09, { tip: 'lowpass', f: 700, f2: 250, ses: 0.6, atak: 0.002 });
+    // 4) kemik çıtırtısı
+    for (let k = 0; k < 3; k++) {
+      const tt = t + 0.02 + R() * 0.09;
+      this._gurultu(h, tt, 0.007, { tip: 'highpass', f: 3500, ses: 0.5, atak: 0.0005 });
+      this._ton(h, tt, 0.02, 1700 + R() * 900, 900, { tip: 'triangle', ses: 0.12, atak: 0.0005 });
+    }
+    // 5) etin sıvı sıçraması
+    this._gurultu(h, t + 0.04, 0.3, { tip: 'bandpass', f: 1800, f2: 700, q: 0.8, ses: 0.25, atak: 0.02 });
+    // 6) parçaların yere ıslak şaplaması ve damlalar
+    for (let k = 0; k < 9; k++) {
+      const tt = t + 0.28 + R() * 0.9;
+      this._gurultu(h, tt, 0.05 + R() * 0.05, { tip: 'bandpass', f: 350 + R() * 500, q: 1.6, f2: 160, ses: 0.18 + R() * 0.25, atak: 0.002 });
+      this._gurultu(h, tt, 0.02, { tip: 'bandpass', f: 1600 + R() * 800, q: 3, ses: 0.08, atak: 0.001 });
+    }
+    for (let k = 0; k < 5; k++) { const tt = t + 0.5 + R() * 1.2; this._ton(h, tt, 0.06, 1300 + R() * 900, 500, { ses: 0.05, atak: 0.002 }); }
+  }
+
+  // vuruş onayı: kısa çıtırtı + etli tok ses + işaret tınısı (kafada parlak "dink")
+  vurus(kafa) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, h = this._cikis(null, 1.05);
+    this._gurultu(h, t, 0.012, { tip: 'highpass', f: 4200, ses: 0.7, atak: 0.0005 });
+    this._gurultu(h, t, 0.075, { tip: 'lowpass', f: 900, f2: 260, ses: 0.75, atak: 0.001 });
+    this._ton(h, t, 0.06, 240, 110, { ses: 0.5, atak: 0.001 });
+    if (kafa) {
+      this._ton(h, t + 0.005, 0.32, 2350, 2300, { tip: 'triangle', ses: 0.38 });
+      this._ton(h, t + 0.005, 0.24, 3520, 3480, { ses: 0.18 });
+      this._gurultu(h, t, 0.03, { tip: 'bandpass', f: 2600, q: 3, ses: 0.5 });
+    } else this._ton(h, t + 0.004, 0.07, 1900, 1750, { tip: 'triangle', ses: 0.16 });
   }
 
   et(poz) { // mermi vücuda giriş sesi (diğer oyuncular)

@@ -6,11 +6,12 @@ import * as THREE from 'three';
 
 // rulo: savurma düzleminin eğimi (sağ üst → sol alt için +), yon: -1 sağdan sola, +1 soldan sağa
 export const SAVURMA = {
-  kilic: { rulo: 0.62, yon: -1, renk: [1.05, 1.25, 1.7] },
-  pala: { rulo: 0.12, yon: -1, renk: [1.15, 1.2, 1.45] },
+  // kılıçlar ve balta: yukarıdan aşağı (dikeye yakın düzlem)
+  kilic: { rulo: -1.3, yon: 1, renk: [1.05, 1.25, 1.7] },
+  pala: { rulo: -1.18, yon: 1, renk: [1.15, 1.2, 1.45] },
   balta: { rulo: -1.22, yon: 1, renk: [1.7, 1.2, 0.7] },
   bicak: { rulo: 0.3, yon: -1, renk: [1.2, 1.3, 1.5] },
-  enerjiKilici: { rulo: -0.32, yon: -1, renk: [0.3, 2.0, 3.0] },
+  enerjiKilici: { rulo: -1.34, yon: 1, renk: [0.3, 2.0, 3.0] },
 };
 
 

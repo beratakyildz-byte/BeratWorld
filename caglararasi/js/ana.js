@@ -2,12 +2,15 @@
 import * as O from './oyun.js';
 import { G, ayar, ayarKaydet, RENKLER, SABIT } from './durum.js';
 import { HATA, kodDuzelt } from './ag.js';
-import { lobiCiz, lobiBagla, sonucCiz } from './lobi.js';
+import { lobiCiz, lobiBagla, sonucCiz, SAYI_SINIR, sayiKenet } from './lobi.js';
+import { modBilgi, takimBilgi } from './modlar/modlar.js';
+import { BOT_SINIR } from './durum.js';
 import * as K from './kural.js';
 import { silahModelleriniYukle } from './modeller.js';
 import { karakterleriYukle } from './karakterModel.js';
 import { MODEL_KREDILERI } from './krediler.js';
 import { kacis } from './arayuz.js';
+import { Dokunmatik, dokunAcikMi, tamEkran } from './dokunmatik.js';
 
 const $ = (id) => document.getElementById(id);
 const ekranlar = { menu: $('menu'), lobi: $('lobi'), sonuc: $('sonuc') };
@@ -19,7 +22,7 @@ G.ui.ekran = (ad) => {
   for (const [k, el] of Object.entries(ekranlar)) el.hidden = k !== ad;
   durakla.hidden = true;
   if (ad === 'lobi') lobiCiz();
-  if (ad === 'sonuc') { sonucCiz(); G.ui.goster(false); clearInterval(sonucZaman); sonucZaman = setInterval(sonucSayac, 250); $('btnSonucLobi').hidden = !K.evMi(); }
+  if (ad === 'sonuc') { sonucCiz(); G.ui.goster(false); clearInterval(sonucZaman); sonucSayac(); sonucZaman = setInterval(sonucSayac, 250); $('btnSonucLobi').hidden = !K.evMi(); }
   else clearInterval(sonucZaman);
   if (ad === 'mac') G.ui.goster(true);
 };
@@ -60,7 +63,17 @@ const kodGir = $('kodGir');
 kodGir.addEventListener('input', () => { const k = kodDuzelt(kodGir.value); if (k !== kodGir.value) kodGir.value = k; });
 kodGir.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnKatil').click(); });
 try { const q = new URLSearchParams(location.search).get('oda'); if (q) kodGir.value = kodDuzelt(q); } catch { }
-if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('mobilUyari').hidden = false;
+// telefon / tablet: dokunmatik kontroller
+const dokun = new Dokunmatik(O.dokunApi, $('hud'));
+G.dokun = dokun;
+(function dokunDongu() { dokun.guncelle(); requestAnimationFrame(dokunDongu); })();
+function mobilYaz() {
+  const m = dokunAcikMi();
+  $('mobilUyari').hidden = !m;
+  $('mobilUyari').textContent = 'Dokunmatik kontroller açık: soldaki joystick ile yürü, ekranın sağını kaydırarak bak. Düğmelerin yerini Ayarlar\'dan değiştirebilirsin.';
+  document.body.classList.toggle('mobil', m);
+}
+mobilYaz();
 
 function durum(yazi, hata = false) { durumYazi.textContent = yazi || ''; durumYazi.classList.toggle('hata', hata); }
 function dugmeler(acik) { for (const id of ['btnKur', 'btnKatil', 'btnTek']) $(id).disabled = !acik; }
@@ -89,6 +102,46 @@ function durakMenusu() {
   $('odaBilgi').hidden = !kod;
   $('odaKod').textContent = kod;
   $('btnLobiyeDon').hidden = !K.evMi();
+  oyunIciCiz();
+}
+// ESC menüsünde oyun içi ayarlar: silah, takım; kurucu için bot ekle/çıkar, süre ve skor sınırı
+function oyunIciCiz() {
+  const kap = $('durOyun');
+  if (G.durum !== 'mac' || !G.ben) { kap.innerHTML = ''; return; }
+  const b = G.ben, kurucu = K.evMi(), mb = modBilgi(), oda = G.oda;
+  const takim = K.takimSecimli();
+  let h = `<div class="ikiDugme"><button id="durSilah" class="kucuk" ${O.silahSecilebilir() ? '' : 'disabled'}><kbd>B</kbd> Silah değiştir</button>
+    <button id="durTakim" class="kucuk" ${takim ? '' : 'disabled'}><kbd>M</kbd> Takım değiştir</button></div>`;
+  if (takim && b.takim) h += `<p class="durNot">Takımın: <b style="color:${takimBilgi(b.takim).renk}">${kacis(takimBilgi(b.takim).ad)}</b></p>`;
+  if (kurucu) {
+    h += `<h3>${G.rol === 'tek' ? 'MAÇ AYARLARI' : 'ODA AYARLARI · KURUCU'}</h3>`;
+    const sayac = (id, ad, n, enCok) => `<div class="satir durSatir"><span>${ad}</span><div class="sayac"><button data-b="${id}" data-d="-1" ${n > 0 ? '' : 'disabled'} aria-label="${ad} azalt">−</button><b>${n}</b><button data-b="${id}" data-d="1" ${n < enCok ? '' : 'disabled'} aria-label="${ad} artır">+</button></div></div>`;
+    if (takim) {
+      const bot = (t) => [...G.kisiler.values()].filter(k => k.bot && k.takim === t).length;
+      h += sayac('k', `${kacis(takimBilgi('k').ad)} takım botu`, bot('k'), BOT_SINIR.takim);
+      h += sayac('m', `${kacis(takimBilgi('m').ad)} takım botu`, bot('m'), BOT_SINIR.takim);
+    } else h += sayac('s', 'Bot sayısı', [...G.kisiler.values()].filter(k => k.bot).length, BOT_SINIR.serbest);
+    const sayi = (alan, ad) => { const [en, ek, adim, birim] = SAYI_SINIR[alan]; return `<div class="satir durSatir"><span>${ad}</span><label class="sayiGir"><input type="number" data-alan="${alan}" min="${en}" max="${ek}" step="${adim}" value="${oda[alan]}"><small>${birim}</small></label></div>`; };
+    if (mb.kurallar.includes('sinir')) h += sayi('sinir', 'Skor sınırı');
+    if (mb.kurallar.includes('sure')) h += sayi('sure', 'Maç süresi');
+    if (mb.kurallar.includes('salginSure')) h += sayi('salginSure', 'Maç süresi');
+  }
+  kap.innerHTML = h;
+  $('durSilah').onclick = () => { durakla.hidden = true; O.kilitle(true); setTimeout(() => O.silahMenusu(true), 60); };
+  $('durTakim').onclick = () => { O.oyundaTakim(); setTimeout(oyunIciCiz, 400); };
+  kap.querySelectorAll('.sayac button').forEach(bt => bt.onclick = () => {
+    const d = +bt.dataset.d, id = bt.dataset.b;
+    if (id === 's') O.odaAyarla({ bot: Math.max(0, Math.min(BOT_SINIR.serbest, (G.oda.bot | 0) + d)) });
+    else O.takimBotDegis(id, d);
+    G.ses?.tik?.();
+    setTimeout(oyunIciCiz, 50);
+  });
+  kap.querySelectorAll('input[data-alan]').forEach(inp => {
+    const alan = inp.dataset.alan, [en, ek, adim] = SAYI_SINIR[alan];
+    const uygula = () => { const v = sayiKenet(inp.value, en, ek, adim); if (v == null) { inp.value = G.oda[alan]; return; } inp.value = v; if (v !== G.oda[alan]) { O.odaAyarla({ [alan]: v }); O.ipucu?.('Ayar maça uygulandı'); } };
+    inp.addEventListener('change', uygula);
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { uygula(); inp.blur(); } });
+  });
 }
 $('btnDevam').onclick = () => { durakla.hidden = true; O.kilitle(true); };
 $('btnLobiyeDon').onclick = () => { durakla.hidden = true; K.lobiyeDon(); };
@@ -97,7 +150,10 @@ $('btnCik').onclick = () => { O.oyundanCik(); durum(''); };
 const kopyala = async (b, yazi, eski) => { try { await navigator.clipboard.writeText(yazi); b.textContent = 'Kopyalandı ✓'; } catch { b.textContent = yazi; } setTimeout(() => { b.textContent = eski; }, 1800); };
 $('btnKopyala').onclick = () => kopyala($('btnKopyala'), G.ag?.kod || '', 'Kodu kopyala');
 $('btnLink').onclick = () => kopyala($('btnLink'), location.origin + location.pathname + '?oda=' + (G.ag?.kod || ''), 'Davet linki');
-$('btnTam').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => { }); };
+$('btnTam').onclick = () => tamEkran();
+for (const id of ['btnTamMenu', 'btnTamLobi']) { const b = $(id); if (b) b.onclick = () => tamEkran(); }
+const tamYaz = () => { for (const id of ['btnTamMenu', 'btnTamLobi', 'btnTam']) { const b = $(id); if (b) b.classList.toggle('acik', !!document.fullscreenElement); } $('btnTam').textContent = document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekran'; };
+document.addEventListener('fullscreenchange', tamYaz);
 
 // ---------- ayarlar ----------
 const kaydirici = [
@@ -111,6 +167,23 @@ for (const [id, etiket, anahtar, bicim] of kaydirici) {
 }
 $('ayKan').checked = ayar.kan; $('ayKan').onchange = () => { ayar.kan = $('ayKan').checked; ayarKaydet(); O.ayarUygula(); };
 $('ayTers').checked = ayar.ters; $('ayTers').onchange = () => { ayar.ters = $('ayTers').checked; ayarKaydet(); };
+// dokunmatik ayarları (telefon algılanınca görünür; istenirse elle açılır)
+function dokunAyarCiz() {
+  const m = dokunAcikMi();
+  $('dokunAyar').hidden = false;
+  for (const e of document.querySelectorAll('#dokunAyar .dkSadece')) e.hidden = !m;
+  const sec = $('secDokun'); sec.innerHTML = '';
+  for (const [v, ad] of [['oto', 'Otomatik'], ['acik', 'Açık'], ['kapali', 'Kapalı']]) {
+    const b = document.createElement('button'); b.textContent = ad; if ((ayar.dokun || 'oto') === v) b.className = 'secili';
+    b.onclick = () => { ayar.dokun = v; ayarKaydet(); dokunAyarCiz(); mobilYaz(); };
+    sec.appendChild(b);
+  }
+  $('dkHasDeger').textContent = (ayar.dokunHas || 1).toFixed(2);
+}
+$('ayDokunHas').value = ayar.dokunHas || 1;
+$('ayDokunHas').addEventListener('input', () => { ayar.dokunHas = +$('ayDokunHas').value; $('dkHasDeger').textContent = ayar.dokunHas.toFixed(2); ayarKaydet(); });
+$('btnDokunDuzen').onclick = () => { $('ayarPanel').hidden = true; dokun.duzenle(() => { $('ayarPanel').hidden = false; }); };
+dokunAyarCiz();
 function nisanRenkCiz() {
   const k = $('nisanRenk'); k.innerHTML = '';
   for (const r of ['#ffffff', '#7dff6a', '#ffe14a', '#ff5ad1', '#5ae6ff']) {

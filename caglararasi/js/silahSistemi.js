@@ -21,10 +21,12 @@ export function silahBagla(f) { F = f; }
 const tanim = () => SILAH[S.id];
 export const silahAdi = () => tanim()?.ad || '';
 
-export function donanimKur(ana, yakin) {
+// yedekSarjor: sınırlı mermi (salgın) için silah başına yedek şarjör sayısı; yoksa yedek sınırsız
+export function donanimKur(ana, yakin, yedekSarjor = 0) {
   S.slotlar = [ana || null, yakin || null, 'yumruk'];
   S.mermi = {};
-  for (const id of S.slotlar) if (id && SILAH[id].sarjor) S.mermi[id] = SILAH[id].sarjor;
+  S.yedek = yedekSarjor > 0 ? {} : null;
+  for (const id of S.slotlar) if (id && SILAH[id].sarjor) { S.mermi[id] = SILAH[id].sarjor; if (S.yedek) S.yedek[id] = SILAH[id].sarjor * yedekSarjor; }
   S.mizrak = SILAH.mizrak.mizrakSayi; S.balta = true;
   Object.assign(S, { doldur: 0, kurma: 0, pompa: 0, isi: 0, kilit: 0, sarj: 0, sarjiyor: false, germe: 0, takma: 0, vurus: null, firlat: null, blok: 0, atilmaKalan: 0, atilma: 0, bloom: 0 });
   S.slot = -1;
@@ -80,6 +82,7 @@ const sarjorVar = (s) => !!s.sarjor;
 function doldurBasla() {
   const s = tanim();
   if (!sarjorVar(s) || S.doldur > 0 || S.mermi[S.id] >= s.sarjor) return;
+  if (S.yedek && !(S.yedek[S.id] > 0)) { G.ui?.ipucu('Yedek mermin bitti', 1.2); return; }
   if (s.tekTek) { S.dolumTur = 'tekTek'; S.doldur = 1; S.doldurSure = 1e9; S.tekTekT = s.tekTek * 0.8; }
   else { S.dolumTur = 'sarjor'; S.doldur = s.doldurma; S.doldurSure = s.doldurma; G.ses?.doldur(); }
   F.doldurBildir?.();
@@ -111,13 +114,19 @@ export function silahGuncelle(dt, girdi) {
     if (S.dolumTur === 'tekTek') {
       S.tekTekT -= dt;
       if (S.tekTekT <= 0) {
-        S.mermi[S.id] = Math.min(s.sarjor, S.mermi[S.id] + 1); G.ses?.fisek(); S.tekTekT = s.tekTek;
+        if (S.yedek) { if (!(S.yedek[S.id] > 0)) { S.doldur = 0; S.dolumTur = null; } else S.yedek[S.id]--; }
+        if (S.doldur > 0) { S.mermi[S.id] = Math.min(s.sarjor, S.mermi[S.id] + 1); G.ses?.fisek(); S.tekTekT = s.tekTek; }
         if (S.mermi[S.id] >= s.sarjor) { S.doldur = 0; S.dolumTur = null; if (s.pompa) { S.pompa = 1; G.ses?.pompa(); } }
       }
       if (girdi.solBas && S.mermi[S.id] > 0) { S.doldur = 0; S.dolumTur = null; }
     } else {
       S.doldur -= dt;
-      if (S.doldur <= 0) { S.doldur = 0; S.dolumTur = null; S.mermi[S.id] = s.sarjor; if (s.tutus === 'arbalet') G.ses?.germe(); }
+      if (S.doldur <= 0) {
+        S.doldur = 0; S.dolumTur = null;
+        if (S.yedek) { const al = Math.min(s.sarjor - S.mermi[S.id], S.yedek[S.id] || 0); S.yedek[S.id] -= al; S.mermi[S.id] += al; }
+        else S.mermi[S.id] = s.sarjor;
+        if (s.tutus === 'arbalet') G.ses?.germe();
+      }
     }
   }
   if (S.kurma > 0) { S.kurma -= dt / S.kurmaSure; if (S.kurma < 0) S.kurma = 0; }
@@ -299,7 +308,7 @@ function yakinGuncelle(dt, girdi, s, t, hazir) {
     S.vurus = 0; S.vurusSure = Math.max(0.3, Math.min(0.7, y.aralik * 0.95)); S.vurusVurdu = false; S.vurusTanim = y; S.sonraki = t + y.aralik;
     if (s.tur === 'yumruk' && G.el) G.el.yumrukSira = 1 - (G.el.yumrukSira || 0);
     G.ses?.savur(s.id === 'balta' || s.id === 'pala' || s.id === 'kilic', s.id === 'enerjiKilici');
-    F.savurBildir?.(s.id === 'pala' || s.id === 'enerjiKilici' ? 1 : s.id === 'balta' || s.id === 'kilic' ? 2 : 0);
+    F.savurBildir?.(['pala', 'enerjiKilici', 'balta', 'kilic'].includes(s.id) ? 2 : 0);
     F.savurmaIzi?.(s.id, y, S.vurusSure);
   }
 }
@@ -313,7 +322,7 @@ export function hudBilgi() {
   else if (s.tutus === 'mizrak') { sayi = String(S.mizrak); alt = 'mızrak'; }
   else if (s.tutus === 'yay') { sayi = S.takma > 0 ? '…' : '1'; alt = 'ok'; cubuk = S.germe > 0 ? S.germe : null; cubukRenk = S.germe >= 1 ? '#7ee04a' : '#ffb02e'; }
   else if (s.isi) { sayi = ''; cubuk = S.isi; cubukRenk = S.kilit > 0 ? '#ff4b3a' : S.isi > 0.7 ? '#ff8a3d' : '#5ff2ff'; alt = S.kilit > 0 ? 'AŞIRI ISINDI' : 'ısı'; }
-  else if (s.sarjor) { sayi = String(S.mermi[S.id] ?? 0); alt = '/ ∞'; }
+  else if (s.sarjor) { sayi = String(S.mermi[S.id] ?? 0); alt = S.yedek ? `/ ${S.yedek[S.id] ?? 0}` : '/ ∞'; }
   if (s.tur === 'ray' && S.sarjiyor) { cubuk = S.sarj; cubukRenk = '#d08bff'; }
   if (S.doldur > 0 && S.dolumTur === 'sarjor') { cubuk = 1 - S.doldur / S.doldurSure; cubukRenk = '#ffb02e'; }
   return { ad: s.ad.toLocaleUpperCase('tr'), sayi, alt, cubuk, cubukRenk, az: s.sarjor && S.mermi[S.id] <= Math.ceil(s.sarjor * 0.25) };

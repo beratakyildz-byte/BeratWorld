@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { D, isinHarita } from './dunya.js';
 import { Savurmalar } from './savurma.js';
+import { ET_TIPLERI, ET_CESIT, YIGIN_SAYI, yiginGeo, duzensizKutu } from './et.js';
 
 export function mulberry(a) {
   return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -220,7 +221,7 @@ export class Efektler {
     // parçalar
     this.PK = 520;
     const rnd = mulberry(99);
-    this.geolar = [new THREE.BoxGeometry(1, 1, 1)];
+    this.geolar = [duzensizKutu(rnd)];
     for (let k = 0; k < 4; k++) this.geolar.push(prizmaGeo(rnd));
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.05 });
     this.parcaMesh = this.geolar.map((geo, gi) => {
@@ -234,9 +235,24 @@ export class Efektler {
       sahne.add(m);
       return { m, kap, yuva: Array.from({ length: kap }, () => null), sira: 0 };
     });
+    // et ve kemik parçaları (el, kol, kafatası, omurga...) ve küçük et yığınları: renkler geometride
+    const etMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.03 });
+    const etMesh = (geo, kap) => {
+      const m = new THREE.InstancedMesh(geo, etMat, kap);
+      m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const c = new THREE.Color(1, 1, 1);
+      for (let i = 0; i < kap; i++) { m.setColorAt(i, c); m.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); }
+      sahne.add(m);
+      const g = { m, kap, yuva: Array.from({ length: kap }, () => null), sira: 0, boyut: geo.userData.boyut };
+      this.parcaMesh.push(g);
+      return this.parcaMesh.length - 1;
+    };
+    this.etTip = ET_TIPLERI.map(t => ({ ...t, gil: Array.from({ length: ET_CESIT }, (_, c) => etMesh(t.yap(c), 10)) }));
+    this.yiginGi = Array.from({ length: YIGIN_SAYI }, (_, i) => etMesh(yiginGeo(i), 70));
 
     // damlalar
-    this.DK = 700;
+    this.DK = 1300;
     this.damlaMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
       new THREE.MeshStandardMaterial({ color: 0x9a0d0d, roughness: 0.25, metalness: 0 }), this.DK);
     this.damlaMesh.frustumCulled = false; this.damlaMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -306,9 +322,9 @@ export class Efektler {
     const takim = new THREE.Color(renk);
     const yL = Math.hypot(yon[0], yon[1], yon[2]) || 1;
     const yx = yon[0] / yL, yy = yon[1] / yL, yz = yon[2] / yL;
-    const say = 58 + (kafa ? 12 : 0);
+    const say = 72 + (kafa ? 14 : 0);
     for (let k = 0; k < say; k++) {
-      const kafaParcasi = kafa && k >= 58;
+      const kafaParcasi = kafa && k >= 72;
       const r = rnd();
       let c;
       if (kan) {
@@ -329,12 +345,14 @@ export class Efektler {
       const itme = 2.5 + rnd() * 4.5;
       const v = [dx * hiz + yx * itme, dy * hiz * 0.6 + 2 + rnd() * 4.2 + yy * itme, dz * hiz + yz * itme];
       const prizma = rnd() < 0.42;
-      const s = prizma ? [0.07 + rnd() * 0.13, 0.07 + rnd() * 0.13, 0.04 + rnd() * 0.12]
-        : [0.04 + rnd() * 0.17, 0.04 + rnd() * 0.15, 0.04 + rnd() * 0.17];
+      // küçük, düzensiz dikdörtgen ve üçgen prizmalar (büyük et parçalarının yanında ufak kırıntı gibi)
+      const s = prizma ? [0.025 + rnd() * 0.045, 0.025 + rnd() * 0.045, 0.015 + rnd() * 0.04]
+        : [0.016 + rnd() * 0.05, 0.016 + rnd() * 0.045, 0.016 + rnd() * 0.05];
       this._parcaEkle(prizma ? 1 + ((rnd() * 4) | 0) : 0, [px, py, pz], v, s, c, kanli, rnd);
     }
+    if (kan) this._etSac(rnd, mx, my, mz, poz[1], boy, yx, yy, yz, kafa);
     if (kan) {
-      for (let k = 0; k < 150; k++) {
+      for (let k = 0; k < 270; k++) {
         const aci = rnd() * 6.28, el = (rnd() - 0.2) * 1.4;
         const hiz = 3 + rnd() * 8.5;
         const v = [Math.cos(aci) * Math.cos(el) * hiz + yx * 3.5, Math.sin(el) * hiz + 2.5 + yy * 2, Math.sin(aci) * Math.cos(el) * hiz + yz * 3.5];
@@ -343,9 +361,13 @@ export class Efektler {
       // (kan sisi bulutları kaldırıldı: koyu kare gibi görünüyordu)
       // altındaki büyüyen kan gölü
       const alt = isinHarita([mx, poz[1] + 0.5, mz], [0, -1, 0], 4);
-      if (alt) this.kanIz.ekle([mx, poz[1] + 0.5 - alt.t, mz], alt.n, 1.7 + rnd() * 0.7, (rnd() * 8) | 0, rnd() * 6.28, 2.6);
+      if (alt) {
+        this.kanIz.ekle([mx, poz[1] + 0.5 - alt.t, mz], alt.n, 2.1 + rnd() * 0.8, (rnd() * 8) | 0, rnd() * 6.28, 2.6);
+        // gölün çevresine taşan küçük birikintiler
+        for (let k = 0; k < 4; k++) { const a = rnd() * 6.28, r = 0.7 + rnd() * 0.9; this.kanIz.ekle([mx + Math.cos(a) * r, poz[1] + 0.5 - alt.t, mz + Math.sin(a) * r], alt.n, 0.5 + rnd() * 0.6, (rnd() * 8) | 0, rnd() * 6.28, 1.6); }
+      }
       // yere ve duvarlara savrulan lekeler
-      for (let k = 0; k < 12; k++) {
+      for (let k = 0; k < 22; k++) {
         const aci = rnd() * 6.28;
         let dx = Math.cos(aci) * 0.7 + yx * 1.1, dz = Math.sin(aci) * 0.7 + yz * 1.1, dy = (rnd() - 0.65) * 1.1;
         const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
@@ -365,6 +387,51 @@ export class Efektler {
     const kp = this.kamera.position;
     const uz = Math.hypot(kp.x - mx, kp.y - my, kp.z - mz);
     this.sarsinti = Math.max(this.sarsinti, Math.max(0, 1 - uz / 14) * 0.7);
+  }
+
+  // büyük et/kemik parçaları (rastgele 2–8 tane, her ölümde başka karışım) ve küçük et yığınları
+  _etSac(rnd, mx, my, mz, taban, boy, yx, yy, yz, kafa) {
+    const adet = 2 + ((rnd() * 7) | 0);
+    const sayac = new Map(), secilen = [];
+    if (kafa && rnd() < 0.75) { const t = this.etTip.find(x => x.ad === 'kafatasi'); secilen.push(t); sayac.set(t, 1); }
+    for (let d = 0; secilen.length < adet && d < 40; d++) {
+      const t = this.etTip[(rnd() * this.etTip.length) | 0];
+      const n = sayac.get(t) || 0;
+      if (n >= t.en) continue;
+      sayac.set(t, n + 1); secilen.push(t);
+    }
+    const beyaz = this._c.set('#ffffff');
+    for (const t of secilen) {
+      const yuk = t.ad === 'kafatasi' ? boy - 0.15 : t.ad === 'but' ? 0.55 + rnd() * 0.3 : 0.5 + rnd() * (boy - 0.7);
+      const aci = rnd() * 6.28, rr = 0.1 + rnd() * 0.2;
+      const p = [mx + Math.cos(aci) * rr, taban + yuk, mz + Math.sin(aci) * rr];
+      const hiz = 3.5 + rnd() * 5;
+      const v = [Math.cos(aci) * hiz + yx * (2 + rnd() * 3), 3 + rnd() * 4.5 + yy * 2, Math.sin(aci) * hiz + yz * (2 + rnd() * 3)];
+      const k = 1.2 + rnd() * 0.35;
+      this._etEkle(t.gil[(rnd() * t.gil.length) | 0], p, v, k, beyaz.setHSL(0, 0, 0.92 + rnd() * 0.08), rnd, true);
+    }
+    // küçük, uzunca, düzensiz et yığınları
+    const kucuk = 12 + ((rnd() * 12) | 0);
+    for (let i = 0; i < kucuk; i++) {
+      const gi = this.yiginGi[(rnd() * this.yiginGi.length) | 0];
+      const aci = rnd() * 6.28, rr = rnd() * 0.25;
+      const p = [mx + Math.cos(aci) * rr, taban + 0.25 + rnd() * (boy - 0.4), mz + Math.sin(aci) * rr];
+      const hiz = 2.5 + rnd() * 7;
+      const v = [Math.cos(aci) * hiz + yx * 3, 2 + rnd() * 5 + yy * 2, Math.sin(aci) * hiz + yz * 3];
+      // ton farkı: koyu, parlak ya da pembemsi kırmızı
+      const c = this._c.setHSL(0.99 + rnd() * 0.03, 0.55 + rnd() * 0.3, 0.75 + rnd() * 0.35);
+      this._etEkle(gi, p, v, 0.8 + rnd() * 1.0, c, rnd, rnd() < 0.5);
+    }
+  }
+  _etEkle(gi, p, v, k, c, rnd, damlat) {
+    const g = this.parcaMesh[gi], b = g.boyut;
+    this._parcaEkle(gi, p, v, [k, k, k], c, true, rnd);
+    const q = g.yuva[(g.sira - 1 + g.kap) % g.kap];
+    q.ds = [b[0] * k, b[1] * k, b[2] * k];
+    q.yr = Math.min(q.ds[0], q.ds[1], q.ds[2]) * 0.5;
+    q.w = q.w.map(w => w * 0.45);
+    q.omur += 6;
+    q.damla = damlat ? 0 : null; // uçarken arkasında kan damlatır
   }
 
   _parcaEkle(gi, p, v, s, c, kanli, rnd) {
@@ -413,7 +480,8 @@ export class Efektler {
   isabet(p, n) {
     this.delikIz.ekle(p, n, 0.085 + Math.random() * 0.03, 12 + ((Math.random() * 4) | 0), Math.random() * 6.28);
     for (let k = 0; k < 6; k++) this._kivilcim(p, [n[0] * 3 + (Math.random() - 0.5) * 4, n[1] * 3 + Math.random() * 3, n[2] * 3 + (Math.random() - 0.5) * 4], 0.18 + Math.random() * 0.15);
-    this._puf(this.tozDoku, [p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05], 0.1, 0.45, 0.45, 0.55, [n[0] * 0.6, 0.25, n[2] * 0.6]);
+    // duman bulutu yok: yalnızca birkaç küçük toz/sıva kırıntısı
+    for (let k = 0; k < 5; k++) this._kivilcim(p, [n[0] * 2.2 + (Math.random() - 0.5) * 2.5, n[1] * 2.2 + Math.random() * 2, n[2] * 2.2 + (Math.random() - 0.5) * 2.5], 0.25 + Math.random() * 0.2, '#b9b2a6');
   }
 
   mermiIzi(a, b, renk = '#fff0b0', kalin = 0.018, sure = 0.07, op = 0.75) {
@@ -457,8 +525,8 @@ export class Efektler {
     for (let k = 0; k < 14; k++) this._kivilcim(p, [(Math.random() - 0.5) * 7, Math.random() * 5, (Math.random() - 0.5) * 7], 0.3, '#fff1b0');
   }
 
-  toz(p, renk = 'rgba(200,195,185,0.7)') {
-    this._puf(this.tozDoku, p, 0.2, 0.9, 0.5, 0.5, [0, 0.3, 0]);
+  toz(p) {
+    for (let k = 0; k < 5; k++) this._kivilcim(p, [(Math.random() - 0.5) * 2.5, Math.random() * 2, (Math.random() - 0.5) * 2.5], 0.25 + Math.random() * 0.2, '#b9b2a6');
   }
 
   namluAlevi(p) {
@@ -499,6 +567,10 @@ export class Efektler {
             this._parcaCarp(q);
           }
           if (q.izBekle > 0) q.izBekle -= dt;
+          if (q.damla != null && q.yas < 1.5 && this.kan) {
+            q.damla -= dt;
+            if (q.damla <= 0) { q.damla = 0.03 + Math.random() * 0.03; this._damla(q.p.slice(), [q.v[0] * 0.2 + (Math.random() - 0.5) * 0.8, q.v[1] * 0.2 + Math.random() * 0.4, q.v[2] * 0.2 + (Math.random() - 0.5) * 0.8], 0.01 + Math.random() * 0.016, Math.random() < 0.7); }
+          }
         } else if (q.hedefR) {
           const k = Math.min(1, dt * 14);
           for (let a = 0; a < 3; a++) {
@@ -623,13 +695,13 @@ export class Efektler {
     if (q.kanli && this.kan && carpma > 2.2 && q.izBekle <= 0) {
       const n = [0, 0, 0]; n[ek] = is;
       const p = q.p.slice(); p[ek] = is > 0 ? b.max[ek] : b.min[ek];
-      this.kanIz.ekle(p, n, 0.16 + Math.min(0.5, carpma * 0.045) + Math.random() * 0.12, Math.abs(n[1]) > 0.5 ? (Math.random() * 8) | 0 : 8 + ((Math.random() * 4) | 0), Math.atan2(q.v[2], q.v[0]));
+      this.kanIz.ekle(p, n, (q.ds ? 0.24 : 0.16) + Math.min(0.5, carpma * 0.045) + Math.random() * 0.12, Math.abs(n[1]) > 0.5 ? (Math.random() * 8) | 0 : 8 + ((Math.random() * 4) | 0), Math.atan2(q.v[2], q.v[0]));
       q.izBekle = 0.25;
     }
     if (ek === 1 && is > 0 && Math.hypot(q.v[0], q.v[1], q.v[2]) < 0.55) {
       q.uyku = true; q.v = [0, 0, 0];
       // yere yatır: en ince ekseni dik yap
-      const s = q.s; const ince = s[0] <= s[1] && s[0] <= s[2] ? 0 : s[1] <= s[2] ? 1 : 2;
+      const s = q.ds || q.s; const ince = s[0] <= s[1] && s[0] <= s[2] ? 0 : s[1] <= s[2] ? 1 : 2;
       q.hedefR = ince === 1 ? [0, q.r[1], 0] : ince === 0 ? [0, q.r[1], Math.PI / 2] : [Math.PI / 2, q.r[1], 0];
       q.hedefY = b.max[1] + s[ince] * 0.5; q.uykuT = q.yas;
     }
