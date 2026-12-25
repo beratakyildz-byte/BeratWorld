@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Çağlar Arası · Hafif sürüm</title>
+<meta name="claude:search" content="Çağlar Arası, tarayıcıda oynanan birinci şahıs nişancı (FPS) oyunu. Kılıçtan lazere beş dönemden 24 silahla, oda koduyla bağlanan arkadaşlara ya da botlara karşı serbest ya da takımlı maçlar oynanır. Vurulan rakip küçük küp ve üçgen prizma parçalarına ayrılarak patlar, yerde kan izi kalır. Low poly, arena tipi nişancı.">
+<meta name="description" content="Çağlar Arası'nın eski ve zayıf bilgisayarlar için hafif sürümü: aynı oyun, aynı odalar, en düşük grafik.">
+<meta name="theme-color" content="#0f1720">
+<link rel="icon" href="onizleme.jpg">
+<link rel="stylesheet" href="stil.css?v=10">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+<script src="lib/peerjs.min.js?v=1"></script>
+</head>
+<body>
+<canvas id="sahne"></canvas>
+
+<div id="yanCevir">TELEFONU YAN ÇEVİR<br><small style="font:400 14px system-ui">Oyun yatay ekranda oynanır</small></div>
+<div id="hud" hidden>
+  <div id="suAlti"></div>
+  <div id="vinyet"></div>
+  <div id="kanKenar"></div>
+  <div id="durbun" hidden><i></i></div>
+  <div id="kirmiziNokta"><i></i></div>
+  <div id="adsNokta"><i></i><b></b></div>
+  <div id="hasarYon"></div>
+  <div id="nisan"><i class="u"></i><i class="a"></i><i class="s"></i><i class="sg"></i><b></b><em id="nisanHalka"></em></div>
+  <div id="vurus"><i></i><i></i><i></i><i></i></div>
+  <div id="ustOrta"></div>
+  <div id="odaKutu"></div>
+  <div id="olayAkisi"></div>
+  <div id="sohbetAkis"></div>
+  <div id="sohbetKutu" hidden><input id="sohbetGir" maxlength="80" placeholder="Mesaj yaz, Enter ile gönder" autocomplete="off"></div>
+  <div id="mermi"><small id="silahAd">TABANCA</small><div><b id="mermiSay">12</b><span id="mermiAlt">/ ∞</span></div><div id="dolumCubuk"><i></i></div></div>
+  <div id="tusIpucu"><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> silah</span><span><kbd>V</kbd> dipçik</span><span><kbd>T</kbd>+<kbd>1-6</kbd> hazır mesaj</span></div>
+  <div id="duyuru"></div>
+  <div id="olumEkrani" hidden><h2>VURULDUN</h2><p id="olumYazi"></p><div id="olumSayac">3</div><p id="olumKisayol"></p></div>
+  <div id="geriSayim" hidden><small>MAÇ BAŞLIYOR</small><b>5</b><span>Silahını seç</span></div>
+  <div id="donanimPanel" hidden></div>
+  <div id="sanalImlec" hidden></div>
+  <div id="skorTablosu" hidden></div>
+  <div id="ipucu"></div>
+  <div id="modIpucu" hidden></div>
+  <div id="korPerde" hidden></div>
+  <div id="flasPerde" hidden></div>
+</div>
+
+<div id="menu" class="katman">
+  <a class="geriLink" href="../">← beratworld</a>
+  <button id="btnTamMenu" class="tamDugme" title="Tam ekran" aria-label="Tam ekran"><i></i><span>Tam ekran</span></button>
+  <div class="menuKutu">
+    <div class="logo">
+      <h1>ÇAĞLAR ARASI</h1>
+      <p>Kılıçtan lazere · 24 silah · 7 harita · 6 mod · 2–4 kişi</p>
+      <span class="hafifRozet">HAFİF SÜRÜM · ESKİ BİLGİSAYARLAR İÇİN</span>
+    </div>
+    <div class="kimlik">
+      <label class="alan"><span>Takma adın</span><input id="adGir" maxlength="14" autocomplete="off" spellcheck="false"></label>
+      <div class="alan"><span>Rengin</span><div class="renkler" id="renkler"></div></div>
+    </div>
+    <div class="secenekler">
+      <button id="btnKur" class="ana">ODA KUR</button>
+      <div class="katil">
+        <input id="kodGir" placeholder="ODA KODU" maxlength="5" autocomplete="off" spellcheck="false">
+        <button id="btnKatil">KATIL</button>
+      </div>
+      <button id="btnTek" class="ikinci">TEK BAŞINA · BOTLARLA</button>
+    </div>
+    <p id="menuDurum"></p>
+    <div class="tuslar">
+      <span><kbd>W A S D</kbd> yürü</span><span><kbd>Sol tık</kbd> ateş</span><span><kbd>Sağ tık</kbd> nişan / blok</span>
+      <span><kbd>Shift</kbd> koş</span><span><kbd>C</kbd> eğil, koşarken kay</span><span><kbd>Boşluk</kbd> zıpla</span>
+      <span><kbd>R</kbd> doldur</span><span><kbd>1 2 3</kbd> silah</span><span><kbd>V</kbd> dipçik</span><span><kbd>Tab</kbd> skor</span><span><kbd>B</kbd> silah menüsü</span><span><kbd>M</kbd> takım</span><span><kbd>Enter</kbd> sohbet</span>
+    </div>
+    <div class="altSatir">
+      <button id="btnAyar" class="kucuk">Ayarlar</button>
+      <button id="btnKredi" class="kucuk">Emeği geçenler</button>
+      <a class="surumLink" href="index.html">Tam sürüme geç →</a>
+      <span id="mobilUyari" hidden>Bu oyun bilgisayarda klavye ve fareyle oynanır.</span>
+    </div>
+  </div>
+</div>
+
+<div id="lobi" class="katman" hidden>
+  <div class="lobiKutu">
+    <header>
+      <h2 id="lobiBaslik">ODA</h2>
+      <button id="btnTamLobi" class="tamDugme lobiTam" title="Tam ekran" aria-label="Tam ekran"><i></i></button>
+      <div id="lobiKod" hidden><span>ODA KODU</span><b id="lobiKodYazi">-----</b><button id="btnLobiKod" class="kucuk">Kodu kopyala</button><button id="btnLobiLink" class="kucuk">Davet linki</button></div>
+    </header>
+    <div class="lobiIc">
+      <section class="lobiSol">
+        <h3>MOD</h3>
+        <div class="modKartlar" id="secMod"></div>
+        <p class="modNot" id="modNot"></p>
+        <h3>OYUNCULAR</h3>
+        <div id="lobiOyuncular"></div>
+        <div class="satir" id="satirBot"><span>Bot</span><div class="sec" id="secBot"></div></div>
+        <div class="satir"><span>Bot zorluğu</span><div class="sec" id="secZorluk"></div></div>
+        <h3>KURALLAR</h3>
+        <div id="modKurallar"></div>
+      </section>
+      <section class="lobiOrta">
+        <h3>HARİTA</h3>
+        <div id="secHarita"></div>
+        <h3>SİLAH DÖNEMİ</h3>
+        <div class="sec paket" id="secPaket"></div>
+        <div id="secDonem"></div>
+        <details><summary>Tek tek silah aç / kapat</summary><div id="secSilahlar"></div></details>
+      </section>
+      <section class="lobiSag">
+        <h3 class="hafifGizle">KARAKTERİN</h3>
+        <div id="lobiKarakter" class="karakterler hafifGizle"></div>
+        <h3>SİLAHIN</h3>
+        <div id="lobiDonanim"></div>
+        <p class="modNot" id="lobiDonanimNot" hidden>Bu modda silahları oyun verir: herkes aynı sırayla, aynı silahlarla oynar.</p>
+      </section>
+    </div>
+    <footer>
+      <button id="btnLobiCik" class="cik">Ana menü</button>
+      <button id="btnLobiAyar" class="kucuk">Ayarlar</button>
+      <p id="lobiNot"></p>
+      <button id="btnHazir" class="ikinci">HAZIR</button>
+      <button id="btnBasla" class="ana">BAŞLAT</button>
+    </footer>
+  </div>
+</div>
+
+<div id="sonuc" class="katman" hidden>
+  <div class="sonucKutu">
+    <h2 id="sonucBaslik">MAÇ BİTTİ</h2>
+    <div id="sonucTakim" hidden></div>
+    <div id="sonucOdul"></div>
+    <div id="sonucTablo"></div>
+    <p id="sonucNot"></p>
+    <button id="btnSonucLobi" class="btn ana">Lobiye dön</button>
+  </div>
+</div>
+
+<div id="duraklat" class="katman" hidden>
+  <div class="menuKutu dar">
+    <h2 id="durBaslik">MENÜ</h2>
+    <button id="btnDevam" class="ana">OYUNA DÖN</button>
+    <div id="durOyun" class="durOyun"></div>
+    <div id="odaBilgi" hidden>
+      <span>ODA KODU</span>
+      <div class="kodSatir"><b id="odaKod">-----</b><div class="kodDugme"><button id="btnKopyala" class="kucuk">Kodu kopyala</button><button id="btnLink" class="kucuk">Davet linki</button></div></div>
+    </div>
+    <div class="ikiDugme">
+      <button id="btnAyar2" class="kucuk">Ayarlar</button>
+      <button id="btnTam" class="kucuk">Tam ekran</button>
+    </div>
+    <button id="btnLobiyeDon" class="ikinci">Maçı bitir, lobiye dön</button>
+    <button id="btnCik" class="cik">Ana menüye dön</button>
+  </div>
+</div>
+
+<div id="ayarPanel" class="katman ust" hidden>
+  <div class="menuKutu dar">
+    <h2>AYARLAR</h2>
+    <label class="kaydir"><span>Fare hassasiyeti <b id="hasDeger"></b></span><input id="ayHas" type="range" min="0.2" max="3" step="0.05"></label>
+    <label class="kaydir"><span>Nişan alırken hassasiyet <b id="adsDeger"></b></span><input id="ayAds" type="range" min="0.3" max="1.2" step="0.05"></label>
+    <label class="kaydir"><span>Görüş alanı <b id="fovDeger"></b></span><input id="ayFov" type="range" min="70" max="110" step="1"></label>
+    <label class="kaydir"><span>Ses <b id="sesDeger"></b></span><input id="aySes" type="range" min="0" max="1" step="0.05"></label>
+    <div class="satir"><span>Grafik</span><div class="sec" id="secKalite"></div></div>
+    <p class="modNot" id="kaliteNot"></p>
+    <div class="satir"><span>Nişangâh rengi</span><div class="renkler kucukRenk" id="nisanRenk"></div></div>
+    <label class="tik"><input id="ayKan" type="checkbox"><span>Kan ve parçalanma efekti</span></label>
+    <label class="tik"><input id="ayTers" type="checkbox"><span>Fareyi ters çevir (yukarı/aşağı)</span></label>
+    <div id="dokunAyar" hidden>
+      <h3>DOKUNMATİK KONTROLLER</h3>
+      <div class="satir"><span>Telefon kontrolleri</span><div class="sec" id="secDokun"></div></div>
+      <label class="kaydir dkSadece"><span>Dokunarak bakış hassasiyeti <b id="dkHasDeger"></b></span><input id="ayDokunHas" type="range" min="0.3" max="3" step="0.05"></label>
+      <button id="btnDokunDuzen" class="kucuk dkSadece">Düğmelerin yerini ve boyutunu ayarla</button>
+    </div>
+    <button id="btnAyarKapat" class="ana">TAMAM</button>
+  </div>
+</div>
+
+<div id="krediPanel" class="katman ust" hidden>
+  <div class="menuKutu genis">
+    <h2>EMEĞİ GEÇENLER</h2>
+    <p class="krediNot">Oyun Berat için yapıldı. Silah ve karakter modelleri Sketchfab'daki sanatçıların eseridir, lisanslarına uygun olarak kullanılmıştır. Haritalar, efektler, sesler ve kod oyuna özeldir.</p>
+    <div id="krediListe" class="krediListe"></div>
+    <p class="krediNot">Yazılım: three.js (MIT), PeerJS (MIT), Oswald yazı tipi (OFL).</p>
+    <button id="btnKrediKapat" class="ana">TAMAM</button>
+  </div>
+</div>
+
+<div id="yukleniyor" class="katman"><div class="yukKutu"><h1>ÇAĞLAR ARASI</h1><div class="yukCubuk"><i id="yukDolu"></i></div><p id="yukYazi">Yükleniyor…</p></div></div>
+<script>setTimeout(function () { var y = document.getElementById('yukleniyor'); if (y && !window.CA) document.getElementById('yukYazi').textContent = 'Oyun dosyaları yüklenemedi. Sayfayı yenile; olmazsa Chrome ya da Edge ile aç.'; }, 15000);</script>
+<script>window.CA_HAFIF = true;</script>
+<script type="module" src="js/ana.js?v=10"></script>
+</body>
+</html>
