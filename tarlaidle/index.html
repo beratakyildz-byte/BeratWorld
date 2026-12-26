@@ -34,7 +34,7 @@ header{background:linear-gradient(180deg,#356842,#2a5434);color:#fff;border-bott
 .cipler{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .cip{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.13);color:#fff;border-radius:99px;padding:3px 10px 3px 4px;font-size:12.5px;font-weight:700;transition:background .15s}
 .cip:hover{background:rgba(255,255,255,.24)}
-.cip img{width:20px;height:20px}
+.cip img{width:20px;height:20px}.cip[hidden]{display:none}#cipHesap{padding-left:10px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cip.parla{background:var(--altin);color:#4a3500;animation:nabiz 1.6s ease-in-out infinite}
 @keyframes nabiz{50%{box-shadow:0 0 0 5px rgba(255,210,77,.35)}}
 .para{margin-left:auto;text-align:right}
@@ -196,7 +196,7 @@ footer{position:fixed;left:0;right:0;bottom:0;background:rgba(246,239,220,.96);b
 <header><div class="hdr">
   <img id="logo" alt="">
   <div class="ad"><h1 class="fr">Bounty Holding</h1><div class="unvan">Unvan: <b id="unvan">Kabzımal</b></div>
-    <div class="cipler"><button class="cip" id="cipBas"></button><button class="cip" id="cipPrest"></button><button class="cip" id="cipKayit"></button></div></div>
+    <div class="cipler"><button class="cip" id="cipBas"></button><button class="cip" id="cipPrest"></button><button class="cip" id="cipKayit"></button><button class="cip" id="cipHesap" hidden></button></div></div>
   <div class="para"><div class="tutar fr" id="para">0 ₺</div><div class="gelir" id="gelir"></div><div class="carpan" id="carpan"></div></div>
 </div></header>
 
@@ -518,20 +518,51 @@ function dosyaSecildi(ev){
 }
 function yuklemeyiOnayla(){
   if(!bekleyen) return;
-  try{ yedekle(JSON.stringify(kayitVerisi())); }catch(e){}
+  try{ yedekle(JSON.stringify(kayitVerisi())); HK&&HK.yedekle('Değiştirmeden önce'); }catch(e){}
   const once=bekleyen.para; durumuKullan(bekleyen); bekleyen=null;
   guncelle(); const fark=S.para-once; kaydet(); aktif=1; icerikKur(); ciz(); pencereKapat();
   mesaj("Kayıt yüklendi"+(fark>=1?`, aradaki sürede ${para(fark)} kazandın!`:"!"),8); konfeti(innerWidth/2,140,40);
 }
 function kayitPenceresi(){
   pencere(`<button class="kapat" onclick="pencereKapat()">✕</button><img src="${IKON.disket}" alt=""><h3 class="fr">Kayıt</h3>
-    <p>İlerlemen bu tarayıcıda her 5 saniyede bir kendiliğinden kaydedilir. Başka bir bilgisayarda devam etmek için kaydını indir, oradaki oyunda <b>Kayıt Yükle</b> ile aç.</p>
+    ${hesapYazisi()}
+    <p>Üye olmadan taşımak istersen kaydını indir, öbür bilgisayardaki oyunda <b>Kayıt Yükle</b> ile aç.</p>
     <div class="btns"><button class="btn yon" onclick="kayitIndir()">Kaydı İndir<small>.json dosyası</small></button>
     <button class="btn eylem" onclick="$('dosyaSec').click()">Kayıt Yükle<small>dosya seç</small></button></div>
     <p style="margin-top:14px;font-size:12px">Son kayıt: ${sonKayit?new Date(sonKayit).toLocaleTimeString("tr-TR"):"-"} · Kayıt sürümü ${OYUN_SURUM}</p>
+    ${yedekYazisi()}
     <div class="tehlike"><div><b>Oyunu sıfırla</b><span>Her şeyi siler, oyuna en baştan başlarsın.</span></div>
     <button class="btn kirmizi" onclick="hepsiniSilSor()">Oyunu Sıfırla</button></div>`);
 }
+
+/* =====================================================================
+   HESAP (beratworld üyeliği: kayıt hesapta da durur; ortak dosya ../hesap.js)
+   ===================================================================== */
+let HK=null;
+const metinGuvenli=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function hesapBagla(){
+  const H=window.BeratHesap; if(HK||!H) return; H.oyunda=true;
+  HK=H.kucukKayit({oyun:"tarlaidle",
+    al:()=>JSON.stringify(kayitVerisi()),
+    koy:s=>{ const D=veridenDurum(JSON.parse(s)), once=D.para; durumuKullan(D); guncelle(); const fark=S.para-once; kaydet(); aktif=1; icerikKur(); ciz(); pencereKapat(); mesaj("Kaydın açıldı"+(fark>=1?`, aradaki sürede ${para(fark)} kazandın!`:"."),8); },
+    yeni:()=>{ S=yeniDurum(); EKSTRA={b:{},acik:{}}; kaydet(); aktif=1; icerikKur(); ciz(); pencereKapat(); mesaj("Yeni oyun başladı. Bol kazançlar!",6); },
+    dolu:s=>{ try{ const r=JSON.parse(s); return (+r.omur||0)>=200||(+r.itibar||0)>0||(+r.sat||0)>0; }catch(e){ return false; } },
+    satir:s=>{ try{ const r=JSON.parse(s), D=veridenDurum(r); let e=1; for(let a=2;a<=5;a++) if(D.acik[a]) e=a; return [`Para: ${para(D.para)}`,`Unvan: ${SEKMELER[e].unvan}, itibar: ${nf0.format(D.itibar)}, başarım: ${Object.keys(D.bas).length}`,r.zaman?`Son oyun: ${new Date(r.zaman).toLocaleString("tr-TR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}`:""].filter(Boolean); }catch(x){ return ["Kayıt okunamadı"]; } },
+    mesaj:t=>mesaj(t,6)});
+  const c=$("cipHesap"), y=()=>{ c.hidden=false; c.textContent=H.uye?H.uye.ad:"Giriş yap"; }; c.onclick=()=>H.ac(); y(); H.hazir.then(y); H.dinle(y);
+}
+function hesapYazisi(){
+  const H=window.BeratHesap; if(!HK) return "<p>İlerlemen bu tarayıcıda her 5 saniyede bir kendiliğinden kaydedilir.</p>";
+  const dk=HK.zaman?Math.round((Date.now()-HK.zaman)/60000):-1;
+  return `<p>${H.uye?`İlerlemen bu tarayıcıda ve <b>${metinGuvenli(H.uye.ad)}</b> hesabında duruyor. ${!HK.acik?"Hesabına birazdan gönderilecek.":dk<1?"Az önce gönderildi.":dk+" dakika önce gönderildi."}`:"İlerlemen bu tarayıcıda kendiliğinden kaydedilir. Üye olursan hesabında da durur, başka cihazda kaldığın yerden devam edersin."}</p>
+    <div class="btns" style="margin-bottom:14px"><button class="btn mor" onclick="pencereKapat();BeratHesap.ac()">${H.uye?"Hesabım":"Giriş yap, üye ol"}</button></div>`;
+}
+function yedekYazisi(){
+  const L=HK?HK.yedekler():[]; if(!L.length) return "";
+  return `<div class="liste" style="margin-top:14px"><b>Yedek kayıtlar</b>${L.map(y=>{ let p="", z=y.t; try{ const r=JSON.parse(y.s); p=para(+r.para||0); z=r.zaman||z; }catch(e){} return `<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><span style="flex:1">${metinGuvenli(y.ad)}<br>${new Date(z).toLocaleString("tr-TR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}, ${p}</span><button class="btn eylem" style="padding:6px 14px" onclick="yedegeDon(this,${y.t})">Bu kayda dön</button></div>`; }).join("")}</div>`;
+}
+function yedegeDon(b,t){ if(!b.dataset.e){ b.dataset.e=1; b.textContent="Emin misin?"; return; } HK.yedegeDon(t); }
+window.addEventListener("berathesap",hesapBagla);
 
 /* =====================================================================
    ARAYÜZ
@@ -797,15 +828,16 @@ function prestijPenceresi(){
 }
 function hepsiniSilSor(){
   pencere(`<img src="${IKON.disket}" alt="" style="filter:grayscale(1)"><h3 class="fr" style="color:#c0392b">Emin misiniz?</h3>
-    <p><b>Tüm kaydınız kaldırılacaktır.</b> Para, işletmeler, itibar, başarımlar ve bütün ilerleme silinir ve oyun en baştan başlar. Bu işlem geri alınamaz.</p>
-    <p style="font-size:13px">İleride geri dönmek istersen önce kaydını indirebilirsin.</p>
+    <p><b>Tüm kaydınız kaldırılacaktır.</b> Para, işletmeler, itibar, başarımlar ve bütün ilerleme silinir ve oyun en baştan başlar. ${HK?"":"Bu işlem geri alınamaz."}</p>
+    <p style="font-size:13px">${HK?"Şimdiki kaydın bu tarayıcıda yedek olarak saklanır, Kayıt penceresinden geri dönebilirsin.":"İleride geri dönmek istersen önce kaydını indirebilirsin."}</p>
     <div class="btns"><button class="btn pasif" style="color:var(--yazi)" onclick="pencereKapat()">Vazgeç</button>
     <button class="btn yon" onclick="kayitIndir()">Önce Kaydı İndir</button>
     <button class="btn kirmizi" onclick="hepsiniSil()">Evet, Sıfırla</button></div>`);
 }
 function hepsiniSil(){
+  try{ HK&&HK.yedekle('Sıfırlamadan önce'); }catch(e){}
   try{ [KAYIT_ANAHTAR,ESKI_ANAHTAR,YEDEK_ANAHTAR].forEach(k=>localStorage.removeItem(k)); }catch(e){}
-  S=yeniDurum(); EKSTRA={b:{},acik:{}}; kaydet(); pencereKapat(); aktif=1; icerikKur(); ciz();
+  S=yeniDurum(); EKSTRA={b:{},acik:{}}; kaydet(); pencereKapat(); aktif=1; icerikKur(); ciz(); if(HK) HK.gonder();
   mesaj("Oyun sıfırlandı. Bol kazançlar!",6);
 }
 
@@ -849,7 +881,8 @@ function basla(){
   document.addEventListener("visibilitychange",()=>{ if(document.hidden) kaydet(); else { guncelle(); ciz(); } });
   window.addEventListener("beforeunload",kaydet);
 }
-basla();
+basla(); hesapBagla();
 </script>
+<script src="../hesap.js" defer></script>
 </body>
 </html>
