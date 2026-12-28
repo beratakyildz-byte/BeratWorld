@@ -58,7 +58,12 @@
   .duyuru:hover .oyna{background:#38a853}
   .duyuru .resim{position:relative;min-height:270px;background:#b59a78 38% 50%/cover no-repeat;border-left:3px solid var(--line)}
   .yeni{position:absolute;left:10px;bottom:10px;font-family:Consolas,monospace;font-weight:900;font-size:13px;letter-spacing:2px;background:var(--gold);color:#2a1a04;padding:4px 9px;box-shadow:3px 3px 0 #6a3a10}
-  @media(max-width:720px){.duyuru{grid-template-columns:1fr}.duyuru .resim{order:-1;min-height:0;aspect-ratio:16/10;border-left:0;border-bottom:3px solid var(--line)}.duyuru .yazi{padding:18px 16px 20px}.duyuru .oyna{align-self:stretch;text-align:center}}
+  /* ikinci duyuru: Dipsiz Ada, tam sürüm */
+  .duyuru.kr{background:#0d3d52;box-shadow:inset 0 3px 0 #5fd6d0,0 0 0 3px #ffcf6a,0 9px 0 3px #0c0912,0 0 46px rgba(255,190,80,.30);grid-template-columns:1fr 1.05fr}
+  .duyuru.kr .etiket{background:#ffcf6a;color:#3a2208;box-shadow:3px 3px 0 #8a5a14}.duyuru.kr h2{text-shadow:3px 3px 0 #b8641c}.duyuru.kr h2 small{color:#ffe0a0}.duyuru.kr p{color:#e2f6f4}
+  .duyuru.kr li:before{background:#ffcf6a;box-shadow:0 0 0 2px #8a5a14}.duyuru.kr li b{color:#ffe0a0}.duyuru.kr .oyna{background:#c9761c;box-shadow:inset 0 2px 0 #ffd98a,inset 0 -3px 0 #7a4408}.duyuru.kr:hover .oyna{background:#e08a28}
+  .duyuru.kr .resim{background-position:50% 60%}
+  @media(max-width:720px){.duyuru,.duyuru.kr{grid-template-columns:1fr}.duyuru .resim{order:-1;min-height:0;aspect-ratio:16/10;border-left:0;border-bottom:3px solid var(--line)}.duyuru .yazi{padding:18px 16px 20px}.duyuru .oyna{align-self:stretch;text-align:center}}
   /* hesap ve puan tablosu */
   .ust{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:-26px 0 26px;min-height:46px}
   .ust button,.giz{font:700 15px/1.2 "Segoe UI","Trebuchet MS",Tahoma,sans-serif;cursor:pointer;color:#fff}
@@ -100,6 +105,26 @@
     <div class="resim" role="img" aria-label="Çölde düşman üssüne ateş eden kırmızı beyaz savaş robotu" style="background-image:url('precinctassault/duyuru.jpg?v=1')"></div>
   </a>
 
+  <a class="duyuru kr" href="dipsizada/">
+    <div class="yazi">
+      <span class="etiket">TAM SÜRÜM</span>
+      <h2><small>DİPSİZ ADA</small>TÜM BÖLÜMLER EKLENDİ!</h2>
+      <p>Oyunun tam sürümü geldi: dört adanın hepsi açık. Fırtına Adası'nın altında Kristal Ada, onun da altında ters duran altın piramidiyle Kadim Ada var. En dipte Kadim Bekçi bekliyor.</p>
+      <ul>
+        <li><b>Kadim Bekçi:</b> üç bölümlük dev savaş, tek başına ya da arkadaşınla</li>
+        <li><b>Güneş Topu:</b> kazdığın madenler mermin olur</li>
+        <li><b>Dev Matkap:</b> dört parçasını bul, biriniz sürsün, öbürünüz ateş etsin</li>
+        <li><b>Aynalı tapınaklar ve kum tuzakları:</b> ışığı yönlendir, yolu aç</li>
+        <li><b>Kristal Ada:</b> çınlayan dev kristaller, 150 metre derin</li>
+        <li><b>Uçan drone:</b> sen kazarken eşyanı toplar, fazlaya satar</li>
+        <li><b>Rekor Kuyusu:</b> herkeste aynı alet, en hızlı inen tabloya girer</li>
+        <li><b>45 yeni eser, 85 yeni başarım.</b> Kaydın silinmez</li>
+      </ul>
+      <span class="oyna">DALIŞA GEÇ ▶</span>
+    </div>
+    <div class="resim" role="img" aria-label="Altın bir arenada yumruğunu kaldırmış dev taş bekçi" style="background-image:url('dipsizada/duyuru.jpg?v=2')"></div>
+  </a>
+
   <main class="games">
     <a class="card" href="precinctassault/">
       <div class="shot" style="background-image:url('precinctassault/onizleme.jpg?v=1');image-rendering:auto"><span class="yeni">YENİ OYUN</span></div>
@@ -138,11 +163,11 @@
       </div>
     </a>
     <a class="card" href="dipsizada/">
-      <div class="shot" style="background-image:url('dipsizada/onizleme.jpg?v=1');image-rendering:auto"><span class="yeni">2. BÖLÜM GELDİ</span></div>
+      <div class="shot" style="background-image:url('dipsizada/onizleme.jpg?v=3');image-rendering:auto"><span class="yeni">TAM SÜRÜM</span></div>
       <div class="body">
         <h2>DİPSİZ ADA</h2>
-        <div class="chips"><span>3D</span><span>Kazı</span><span>Toplama</span><span>1–4 kişi</span><span>2 ada</span><span>111 başarım</span><span>Telefonda da</span></div>
-        <p>Sahildeki çöpleri topla, adanın ortasındaki çukuru kaz. Maden ve eser bul, şişeleri mahzene diz, müzeni kur, aletlerini geliştir ve adanın kalbine kadar in. Bitince kenardan aşağı atla: Fırtına Adası seni bekliyor. Tek başına ya da kodla arkadaşlarınla oynanır.</p>
+        <div class="chips"><span>3D</span><span>Kazı</span><span>Toplama</span><span>1–4 kişi</span><span>4 ada</span><span>196 başarım</span><span>Telefonda da</span></div>
+        <p>Sahildeki çöpleri topla, adanın ortasındaki çukuru kaz. Maden ve eser bul, şişeleri mahzene diz, müzeni kur, aletlerini geliştir ve adanın kalbine kadar in. Bitince kenardan aşağı atla: Fırtına Adası, Kristal Ada ve Kadim Ada sırayla seni bekliyor. Tek başına ya da kodla arkadaşlarınla oynanır.</p>
         <span class="play">OYNA ▶</span>
       </div>
     </a>

@@ -13,6 +13,8 @@ import { Targeting } from './targeting.js';
 import { Audio } from './audio.js';
 import { Radio, RadioVoice } from './radio.js';
 import { Hud, clock } from './ui/hud.js';
+import { icon } from './ui/icons.js';
+import { siteHome } from './site.js';
 import { CommandPanel } from './ui/command.js';
 import { TacticalMap } from './ui/tacmap.js';
 import { controlsScreen, keyList } from './ui/controls.js';
@@ -200,7 +202,7 @@ function bind() {
   const on = (id, ev, f) => document.getElementById(id)?.addEventListener(ev, f), store = () => save('settings', settings), level = (id, key) => on(id, 'input', (e) => { settings[key] = +e.target.value; loud(); store(); });
   on('q', 'change', (e) => { settings.quality = e.target.value; view.setQuality(settings.quality); store(); });
   level('v', 'volume'); level('vm', 'music'); level('vr', 'radio'); on('cap', 'change', (e) => { settings.captions = e.target.checked; store(); });
-  on('controls', 'click', openControls); on('play', 'click', start); on('goon', 'click', goOn); on('setup', 'click', openSetup); on('past', 'click', () => openHistory()); on('resume', 'click', resume); on('restart', 'click', start); on('menu', 'click', openMenu);
+  on('controls', 'click', openControls); on('play', 'click', start); on('goon', 'click', goOn); on('setup', 'click', openSetup); on('past', 'click', () => openHistory()); on('resume', 'click', resume); on('restart', 'click', start); on('menu', 'click', openMenu); on('site', 'click', () => { location.href = siteHome(location.href); });
 }
 const home = () => { closePage(); if (state === 'paused') pauseScreen(); else menuScreen(); };
 function openControls() {
@@ -217,7 +219,7 @@ function openHistory() {
 }
 function menuScreen(problem = '') {
   const kept = load('save', null), old = kept && describeSave(kept.world), b = configOf(settings.battle); document.body.dataset.state = 'menu';
-  screen.innerHTML = `<div class="main"><h1>Precinct Assault</h1>
+  screen.innerHTML = `<div class="main"><button id="site" class="out">${icon('home')}Ana sayfa</button><h1>Precinct Assault</h1>
     ${problem ? `<p class="bad" role="alert">${problem}</p>` : ''}<nav>${old ? `<button id="goon" class="primary big">Savaşa devam et<small>${old.mapName}, ${DIFFICULTY[old.difficulty].name}, ${clock(old.time)}</small></button>` : ''}
       <button id="play" class="${old ? '' : 'primary '}big">${old ? 'Yeni savaş' : 'Savaşa başla'}<small>${b.map.name}, ${DIFFICULTY[b.difficulty].name}</small></button>
       <button id="setup" class="big">Savaşı ayarla</button><button id="past" class="big">Savaş geçmişi</button><button id="controls" class="big">Kontroller</button></nav>
