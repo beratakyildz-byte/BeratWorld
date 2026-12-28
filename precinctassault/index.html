@@ -14,23 +14,19 @@
 <canvas id="overlay"></canvas>
 
 <div id="hud" hidden>
-  <section id="mech" class="panel">
-    <div class="row"><b id="mode">YÜRÜYÜŞ</b><span id="status"></span></div>
-    <div class="bar hp"><i id="hp"></i><span id="hpText"></span></div>
-    <div class="bar en"><i id="en"></i><span>Enerji</span></div>
-  </section>
+  <section id="mech" class="panel"><div id="mode"></div><div class="bars"><div class="bar hp"><i id="hp"></i></div><div class="bar en"><i id="en"></i></div></div><div id="status"></div></section>
   <section id="match">
     <div id="hqs">
-      <div class="hq red"><span>Karargâhımız</span><div class="bar sh"><i id="sh0"></i></div><div class="bar"><i id="hq0"></i></div></div>
+      <div class="hq red" aria-label="Karargâhımız"><div class="bar"><i id="hq0"></i></div><div class="bar sh"><i id="sh0"></i></div></div>
       <div class="mid"><time id="timer">00:00</time><div id="sky"></div></div>
-      <div class="hq blue"><span>Düşman karargâhı</span><div class="bar sh"><i id="sh1"></i></div><div class="bar"><i id="hq1"></i></div></div>
+      <div class="hq blue" aria-label="Düşman karargâhı"><div class="bar"><i id="hq1"></i></div><div class="bar sh"><i id="sh1"></i></div></div>
     </div>
     <div id="mega"></div>
     <div id="notes" role="status"></div>
   </section>
-  <section id="res" class="panel"></section>
-  <section id="army" class="panel"></section>
-  <section id="weapons" class="panel"></section>
+  <section id="res"></section>
+  <section id="army"></section>
+  <section id="weapons"></section>
   <section id="mini" class="panel"><canvas id="minimap" width="220" height="360"></canvas></section>
   <div id="radio" hidden><b></b><span></span></div>
   <div id="prompt" hidden></div>
@@ -38,7 +34,7 @@
 </div>
 
 <div id="bigmap" class="panel" hidden><canvas id="bigcanvas"></canvas><aside id="mapside"></aside></div>
-<div id="command" class="panel" hidden></div>
+<div id="command" hidden></div>
 <div id="screen"></div>
 <script type="module" src="src/main.js"></script>
 </body>

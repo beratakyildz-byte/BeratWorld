@@ -1,6 +1,7 @@
 // Draws what lies between the bases: rivers, bridges and destructible scenery. Reads the simulation, never changes it.
 import * as THREE from 'three';
-import { createBridge, propGeometry, bodyMat } from './models.js';
+import { createBridge, propGeometry, bodyMat, propMat } from './models.js';
+import { detailed } from './surface.js';
 import { damaged } from './damage.js';
 import { stageOf } from '../sim/base.js';
 import { lavaMaterial } from './ground.js';
@@ -43,21 +44,21 @@ export class Scenery {
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
       const hot = r.lava && lavaMaterial(); if (hot) { this.lava.push({ map: hot.emissiveMap, r }); }
-      const m = new THREE.Mesh(g, hot || new THREE.MeshStandardMaterial({ color: t.map.colors.water, roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.84, normalMap: this.wave, normalScale: new THREE.Vector2(0.45, 0.45), side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.1 }));
+      const m = new THREE.Mesh(g, hot || detailed(new THREE.MeshStandardMaterial({ color: t.map.colors.water, roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.84, normalMap: this.wave, normalScale: new THREE.Vector2(0.45, 0.45), side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.1 }), 'water'));
       m.receiveShadow = true; m.userData.own = true; this.scene.add(m); this.water.push(m);
     }
   }
   buildReeds(t) {
     const spots = []; for (let i = 0; i < 2600 && spots.length < 360; i++) { const r = t.rivers[i % t.rivers.length]; if (!r) return; const x = r.box[0] + Math.random() * (r.box[1] - r.box[0]), z = r.box[2] + Math.random() * (r.box[3] - r.box[2]), d = t.shore(r, x, z); if (d > 0.5 && d < 6 && !t.deckAt(x, z) && t.roadDist(x, z) > t.map.roadWidth && r.fords.every((f) => Math.hypot(x - f.x, z - f.z) > f.r + 2)) spots.push([x, z]); }
     if (!spots.length) return;
-    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 2, 4), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), spots.length), c = new THREE.Color(), o = this.o;
+    const im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 2, 4), detailed(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), 'plant'), spots.length), c = new THREE.Color(), o = this.o;
     spots.forEach(([x, z], i) => { const s = 0.5 + Math.random() * 0.9; o.position.set(x, t.land(x, z) + s * 0.7, z); o.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5); o.scale.set(s * 1.4, s, s * 1.4); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(i % 3 ? 0x7f8a3d : 0xa39a4c).multiplyScalar(0.75 + Math.random() * 0.4)); });
     im.castShadow = true; im.userData.own = true; im.frustumCulled = false; this.scene.add(im);
   }
 
   // All pieces of one kind share two meshes: the ones that stand and the remains.
   buildSet(type, list) {
-    const make = (ruin) => { const m = new THREE.InstancedMesh(propGeometry(type, ruin), bodyMat, list.length); m.castShadow = !ruin || type === 'house'; m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); return m; };
+    const make = (ruin) => { const m = new THREE.InstancedMesh(propGeometry(type, ruin), propMat, list.length); m.castShadow = !ruin || type === 'house'; m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); return m; };
     const s = (this.sets[type] = { up: make(false), down: make(true), slot: new Map() }), c = new THREE.Color(), tint = this.w.map.tint || { house: 0xffffff };
     list.forEach((p, i) => { s.slot.set(p.id, i); this.stand(s.up, i, p, 1); this.stand(s.down, i, p, 0); const k = 0.86 + ((p.id * 37) % 10) * 0.028; if (type === 'house') c.set(tint.house).multiplyScalar(k); else if (type === 'container' || type === 'car') c.setHex(PAINT[(p.id * 7) % PAINT.length]).multiplyScalar(k); else c.setRGB(k, k * 0.99, k * 0.96); s.up.setColorAt(i, c); });
   }

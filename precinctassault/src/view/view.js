@@ -1,10 +1,10 @@
 // Draws a World. Only reads simulation state, never changes it.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaftPass } from './shafts.js';
+import { ScenePass, finishPass } from './picture.js';
+import { surface, setDetail } from './surface.js';
 import { STRUCTURES, SHIELD, MELEE, REPAIR, UNITS } from '../config.js';
 import { siteState } from '../sim/capture.js';
 import { stageOf, powered } from '../sim/base.js';
@@ -18,7 +18,8 @@ import { Weather } from './weather.js';
 import { Effects } from './effects.js';
 
 export const QUALITY = {
-  low: { ratio: 0.8, shadow: 0, bloom: false, shafts: false }, medium: { ratio: 1, shadow: 1024, bloom: true, shafts: true }, high: { ratio: 1.5, shadow: 2048, bloom: true, shafts: true },
+  // detail: fine surfaces, shade: soft shade where things touch
+  low: { ratio: 0.8, shadow: 0, bloom: false, shafts: false, detail: false, shade: false }, medium: { ratio: 1, shadow: 1024, bloom: true, shafts: true, detail: true, shade: false }, high: { ratio: 1.5, shadow: 2048, bloom: true, shafts: true, detail: true, shade: true },
 };
 const lerp = (a, b, t) => a + (b - a) * t, lerpA = (a, b, t) => a + wrap(b - a) * t;
 const SYMBOLS = { neutral: new THREE.OctahedronGeometry(1.5), player: new THREE.ConeGeometry(1.7, 2.6, 3), enemy: new THREE.TorusGeometry(1.4, 0.4, 5, 6) }; // above every site
@@ -46,12 +47,13 @@ export class View {
     if (this.scene) this.free(this.scene, this.sun);
     const s = (this.scene = new THREE.Scene()), sky = world.map.sky;
     s.fog = new THREE.Fog(sky.fog, sky.near ?? 150, sky.far ?? 620); this.sunDir = new THREE.Vector3(...(sky.dir || [-0.55, 0.62, 0.42])).normalize();
+    surface.dust.value.set(world.map.colors.sand);
     this.buildSky(sky); buildTerrain(s, world.terrain); buildIce(s, world.terrain); buildFlora(s, world); this.blocks = buildBlocks(s, world);
     this.sun = new THREE.DirectionalLight(sky.sun, sky.power ?? 3.1); this.hemi = new THREE.HemisphereLight(...(sky.hemi || [0x9fc0e0, 0x8a6440, 0.9]));
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.35;
     Object.assign(this.sun.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95, near: 10, far: 420 });
     s.add(this.sun, this.sun.target, this.hemi);
-    this.fx = new Effects(s, world.map.colors.sand); this.nodes = new Map(); this.wrecks = []; this.chains = []; this.sites = new Map(); this.domes = [];
+    this.fx = new Effects(s, world.map.colors.sand, world.terrain); this.nodes = new Map(); this.wrecks = []; this.chains = []; this.sites = new Map(); this.domes = [];
     for (const f of world.factions) this.domes.push(this.buildDome(f.hq, SHIELD.radius, SHIELD.radius));
     this.fields = world.factions.flatMap((f) => f.barriers.map((b) => ({ b, m: this.buildDome(b, b.radius, b.height) }))); this.scenery = new Scenery(s, world, this.fx); buildHorizon(s, world, this.scenery.wave);
     this.hazards = new Hazards(s, world, this.fx); this.weather = new Weather(s, world, { sun: this.sun, hemi: this.hemi }); this.weather.onFlash = () => this.onThunder && this.onThunder();
@@ -113,16 +115,15 @@ export class View {
   }
 
   setQuality(q) {
-    this.quality = q; const s = QUALITY[q];
+    this.quality = q; const s = QUALITY[q]; setDetail(s.detail); if (this.fx) this.fx.marks.mesh.visible = s.detail;
     this.r.shadowMap.enabled = !!s.shadow;
     if (this.sun) { this.sun.castShadow = !!s.shadow; if (s.shadow) { this.sun.shadow.mapSize.set(s.shadow, s.shadow); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } } }
     if (this.composer) { for (const p of this.composer.passes) p.dispose(); this.composer.dispose(); } this.shafts = null; // the passes own pictures as large as the screen
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q === 'low' ? 0 : 4 });
-    this.composer = new EffectComposer(this.r, rt);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer = new EffectComposer(this.r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.composer.addPass(new ScenePass(this.scene, this.camera, { samples: q === 'low' ? 0 : 4, shade: s.shade }));
     if (s.shafts && this.w) { const sky = this.w.map.sky; this.shafts = new ShaftPass(this.camera, this.sunDir, sky.sun, sky.shafts ?? 1.4); this.composer.addPass(this.shafts); }
     if (s.bloom) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.5, 1.05));
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(finishPass());
     this.resize();
   }
   resize() {
@@ -198,7 +199,7 @@ export class View {
   }
 
   sync(dt, alpha) {
-    const w = this.w; this.time += dt;
+    const w = this.w; this.time += dt; surface.time.value = this.time;
     for (const e of w.entities) {
       if (!e.alive && e.kind !== 'structure') continue;
       const n = this.node(e), r = n.root;
@@ -281,6 +282,7 @@ export class View {
     for (const b of n.braces) b.rotation.z = b.userData.side * lerp(1.25, -0.42, e.braced); // stabilisers fold out before the first shot
     if (n.arm) { const p = e.mending && this.w.alive(e.patient), want = p ? Math.atan2(p.x - e.x, p.z - e.z) - r.rotation.y : Math.PI; n.arm.rotation.y = lerpA(n.arm.rotation.y, want, ease); n.arm.rotation.x += ((p ? Math.sin(this.time * 9) * 0.06 : -0.35) - n.arm.rotation.x) * ease; if (p) this.weldBeam(e, p, dt); }
     r.scale.setScalar(Math.min(1, 0.3 + (this.w.time - e.bornAt) * 1.1));
+    n.run = (n.run || 0) + Math.abs(e.speed) * dt; if (n.run > d.radius * 0.62) { n.run = 0; if (Math.hypot(e.x - this.focus.x, e.z - this.focus.z) < 150) this.fx.marks.put('track', e.x - s * d.radius * 0.5, e.z - c * d.radius * 0.5, r.rotation.y, d.radius * 1.7, d.radius * 0.7); }
     if (Math.abs(e.speed) > Math.min(4, d.speed * 0.5) && Math.random() < dt * 9 * big) { const x = e.x - s * d.radius + c * (Math.random() - 0.5) * d.radius, z = e.z - c * d.radius - s * (Math.random() - 0.5) * d.radius, y = t.surface(e.x, e.z); if (y > t.height(e.x, e.z) + 0.1) this.fx.splash(x, y, z, 0.35 * big); else this.fx.dust(x, e.y, z, 1, 1.3 * big); } // spray in the ford
     if (e.type === 'dreadnought') { // the ground trembles
       const m = this.w.mech, near = Math.max(0, 1 - Math.hypot(e.x - m.x, e.z - m.z) / 70); if (Math.abs(e.speed) > 1 && near > 0) this.cam.shake = Math.max(this.cam.shake, near * 0.14);
@@ -361,7 +363,7 @@ export class View {
     const fwd = e.vx * Math.sin(yaw) + e.vz * Math.cos(yaw), side = e.vx * Math.cos(yaw) - e.vz * Math.sin(yaw);
     n.root.rotation.y = yaw; if (!e.grounded) n.drop = Math.min(n.drop ?? 0, e.vy); else if (n.drop) { n.squat = Math.min(1, n.drop / -22) * (1 - k); n.drop = 0; } n.squat = Math.max(0, (n.squat || 0) - dt * 2.6); const dip = Math.sin(Math.min(1, n.squat * 1.15) * Math.PI * 0.5) * n.squat, rest = (1 - walk0(sp)) * (1 - k);
     const old = n.phase; n.phase += dt * fwd * 0.42 * (1 - k); const walk = Math.min(1, sp / 8) * (1 - k) * (e.grounded ? 1 : 0.2);
-    if (walk > 0.4 && Math.floor(old / Math.PI) !== Math.floor(n.phase / Math.PI)) { this.fx.dust(e.x, e.y, e.z, 5, 1.2); const p = this.w.mech, d = e === p ? 0 : Math.hypot(e.x - p.x, e.z - p.z); this.cam.shake = Math.max(this.cam.shake, 0.1 * Math.max(0, 1 - d / 40)); this.onStep && this.onStep(e); }
+    if (walk > 0.4 && Math.floor(old / Math.PI) !== Math.floor(n.phase / Math.PI)) { this.fx.dust(e.x, e.y, e.z, 5, 1.2); const o = Math.floor(n.phase / Math.PI) % 2 ? 1.15 : -1.15; if (e.grounded) this.fx.marks.put('foot', e.x + Math.cos(yaw) * o + Math.sin(yaw) * 0.8, e.z - Math.sin(yaw) * o + Math.cos(yaw) * 0.8, yaw, 1.5, 2.3); const p = this.w.mech, d = e === p ? 0 : Math.hypot(e.x - p.x, e.z - p.z); this.cam.shake = Math.max(this.cam.shake, 0.1 * Math.max(0, 1 - d / 40)); this.onStep && this.onStep(e); }
     g.legs.forEach((l, i) => {
       const a = n.phase + i * Math.PI, sw = Math.sin(a) * 0.62 * walk, lift = Math.max(0, Math.cos(a)) * 0.95 * walk, air = e.grounded ? 0 : 0.5 * (1 - k);
       l.thigh.rotation.x = lerp(-0.28 - sw - lift * 0.45 - air - dip * 0.6, 1.25, k); l.shin.rotation.x = lerp(0.56 + lift + air * 1.6 + dip * 1.15, 0.35, k); l.foot.rotation.x = lerp(-0.28 + sw * 0.7 - lift * 0.4 - dip * 0.55, 0.9, k); l.thigh.rotation.z = (i ? -1 : 1) * k * 0.22;

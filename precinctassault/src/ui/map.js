@@ -6,7 +6,7 @@ import { OUTPOST, STRUCTURES, VISION, WATER, HAZARD } from '../config.js';
 
 const COLOR = { neutral: '#ffd27a', player: '#ff5a42', enemy: '#55acff', contested: '#ffffff', disabled: '#8a8a8a' };
 export const TEAM_COLOR = ['#ff5a42', '#55acff'];
-const DARK = '#1b1613', FONT = 'Bahnschrift, Segoe UI, sans-serif', EDGE = 12;
+const DARK = '#1b1613', FONT = 'Nunito, sans-serif', EDGE = 12;
 let ground = null, groundFor = null, mist = null;
 
 // The land in the colours of its map, one pixel per height sample, then everything with a sharp outline on top at three times that size.

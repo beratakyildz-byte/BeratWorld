@@ -125,9 +125,9 @@ export function resultScreen(el, { result, onAgain, onSetup, onMenu, onHistory }
   const facts = [[r.time === null ? '–' : clock(r.time), 'Süre'], ...(r.territory === null ? [] : [[`%${tr(r.territory)}`, 'Bölge']]), [short(r.stats[0].kills || 0), 'Yok edilen birlik'], [short(r.stats[0].lost || 0), 'Kaybedilen birlik']];
   const health = r.hq.some((v) => v !== null) ? `<div class="hqs">${['Karargâhımız', 'Düşman karargâhı'].map((n, i) => `<div class="${i ? 'foe' : 'own'}"><span>${n}</span><b>${r.hq[i] === null ? '–' : `%${tr(r.hq[i])}`}</b><i style="--v:${Math.min(1, (r.hq[i] || 0) / 100)}"></i></div>`).join('')}</div>` : '';
   const buttons = [['again', 'Tekrar oyna', onAgain], ['setup', 'Savaşı ayarla', onSetup], ['past', 'Savaş geçmişi', onHistory], ['back', 'Ana menü', onMenu]].filter(([, , f]) => f), where = [mapName(r), r.difficulty && DIFFICULTY[r.difficulty].name, r.mode && MODES[r.mode].name].filter(Boolean).join(', ');
-  el.innerHTML = `<div class="pa pa-result ${r.outcome}"><div class="stage-left"><h1>${WORD[r.outcome]}</h1><p class="why">${esc(reasonText(r))}</p><p class="where">${where}${r.rules.length ? `<small>${r.rules.map((q) => `${q.name}: ${q.text}`).join(', ')}</small>` : ''}</p>
+  el.innerHTML = `<div class="pa pa-result ${r.outcome}${onAgain ? ' brief' : ''}"><div class="stage-left"><h1>${WORD[r.outcome]}</h1><p class="why">${esc(reasonText(r))}</p><p class="where">${where}${r.rules.length ? `<small>${r.rules.map((q) => `${q.name}: ${q.text}`).join(', ')}</small>` : ''}</p>
       ${health}<dl class="facts">${facts.map(([v, n]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>${advice.length ? `<section class="advice"><h2>Bir sonraki savaş için</h2>${advice.map((t) => `<p>${esc(t)}</p>`).join('')}</section>` : ''}
-      <footer>${buttons.map(([id, n], i) => `<button id="${id}" class="${i ? '' : 'primary'}">${n}</button>`).join('')}</footer></div>
+      <footer>${buttons.map(([id, n], i) => `<button id="${id}" class="${i ? '' : 'primary'}">${n}</button>`).join('')}${onAgain ? '<button data-more aria-expanded="false">Ayrıntılar</button>' : ''}</footer></div>
     <aside>${pages.length > 1 ? `<nav aria-label="Sonuç sayfaları">${pages.map(([k, n], i) => `<button data-page="${k}" aria-pressed="${!i}">${n}</button>`).join('')}</nav>` : ''}
       <div class="page" data-body="course">${kinds.length ? `<div class="kinds" role="group" aria-label="Grafik">${kinds.map((k, i) => `<button data-kind="${k}" aria-pressed="${!i}">${CHARTS[k].name}</button>`).join('')}<p class="unit-text"></p></div><div class="chart"></div>` : '<p class="none">Bu savaşın zaman çizelgesi kaydedilmemiş, bu yüzden grafik yok.</p>'}
         <div class="tables">${ROWS.map(([t, rows]) => versus(t, rows.map(([n, k]) => [n, r.stats[0][k] ?? null, r.stats[1][k] ?? null]))).join('')}</div></div>
@@ -142,7 +142,8 @@ export function resultScreen(el, { result, onAgain, onSetup, onMenu, onHistory }
   }
   box.addEventListener('click', (e) => {
     const x = e.target.closest('button'); if (!x) return;
-    if (x.dataset.kind) { kind = x.dataset.kind; all('[data-kind]').forEach((q) => q.setAttribute('aria-pressed', q === x)); draw(); } else if (x.dataset.page) { all('[data-page]').forEach((q) => q.setAttribute('aria-pressed', q === x)); all('[data-body]').forEach((q) => { q.hidden = q.dataset.body !== x.dataset.page; }); draw(); } else buttons.find(([id]) => id === x.id)[2]();
+    if ('more' in x.dataset) { x.setAttribute('aria-expanded', !box.classList.toggle('brief')); draw(); } // right after a battle only the outcome is shown, the numbers wait behind this button
+    else if (x.dataset.kind) { kind = x.dataset.kind; all('[data-kind]').forEach((q) => q.setAttribute('aria-pressed', q === x)); draw(); } else if (x.dataset.page) { all('[data-page]').forEach((q) => q.setAttribute('aria-pressed', q === x)); all('[data-body]').forEach((q) => { q.hidden = q.dataset.body !== x.dataset.page; }); draw(); } else buttons.find(([id]) => id === x.id)[2]();
   });
   const watch = plot && new ResizeObserver(draw); if (watch) watch.observe(plot);
   arrowKeys(box); draw(); el.scrollTop = 0; box.querySelector('footer button')?.focus({ preventScroll: true });

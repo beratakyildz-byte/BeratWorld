@@ -17,7 +17,7 @@ import { CommandPanel } from './ui/command.js';
 import { TacticalMap } from './ui/tacmap.js';
 import { controlsScreen, keyList } from './ui/controls.js';
 import { clean, configOf, setupScreen } from './ui/setup.js';
-import { resultScreen, historyScreen, summary } from './ui/results.js';
+import { resultScreen, historyScreen } from './ui/results.js';
 
 const DT = 1 / 60;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('pa.' + k)) ?? d; } catch { return d; } };
@@ -36,7 +36,7 @@ const AUTOSAVE = 45; // seconds of play between two silent saves
 let world, state = 'menu', keepIn = AUTOSAVE, acc = 0, last = 0, endT = 0, fps = 60, battle = settings.battle;
 let page = null; // work of the screen that is open, cancelled when another one replaces it
 
-const command = new CommandPanel({ onClose: () => toggleCommand(false), onNote: (t, k) => hud.note(t, k), onOrder: answer, onMap: () => toggleMap(true), label: (a) => input.label(a), target: () => targeting.locked || targeting.candidate });
+const command = new CommandPanel({ onClose: () => toggleCommand(false), onNote: (t, k) => hud.note(t, k), onOrder: answer, onMap: () => toggleMap(true), label: (a) => input.label(a), keyName: (c) => input.bindings.name(c), target: () => targeting.locked || targeting.candidate });
 const targeting = new Targeting(view, (on) => audio.lockOn(on));
 const input = new Input(canvas, new Bindings(load('bindings', {})), {
   onAction, onZoom: (d) => { view.cam.dist = Math.max(8, Math.min(30, view.cam.dist + d * 1.6)); },
@@ -44,6 +44,8 @@ const input = new Input(canvas, new Bindings(load('bindings', {})), {
   onLockLost: () => { if (state === 'playing' && !command.open && !tacmap.open) pause(); },
 });
 const tacmap = new TacticalMap({ picked: command.picked, onClose: () => toggleMap(false), onOrder: answer, input });
+input.onPanel = (code, repeat) => { if (!command.open) return false; if (repeat) return /^(Digit|Key[ZXCVB]$)/.test(code); return command.key(code); };
+input.onRelease = (a) => { if (a === 'command' && command.open && command.used) toggleCommand(false); }; // held like a shift key: choose, let go, back in the fight
 view.onStep = (m) => audio.step(m);
 function answer(count, type) { radio.acknowledge(world, count, type); } // the vehicles confirm an order
 
@@ -59,7 +61,7 @@ function newWorld() { useWorld(new World({ ...configOf(battle), seed: (Math.rand
 
 function start() {
   battle = clean(settings.battle); newWorld(); enter();
-  hud.note(`Bir kuleye git, alanına gir ve ${input.label('interact')} ile ele geçir`); setTimeout(() => state === 'playing' && hud.note(`${input.label('command')} ile birlik üret, düşman karargâhını yık`), 3500);
+  hud.note(`Bir kuleye git, ${input.label('interact')} ile ele geçir`); setTimeout(() => state === 'playing' && hud.note(`${input.label('command')} ile birlik üret`), 3500);
 }
 function enter() {
   audio.start(); radio.reset(); keepIn = AUTOSAVE; hud.reset(); command.reset(); tacmap.reset(); input.panel = false;
@@ -91,7 +93,7 @@ function pause() { if (state !== 'playing') return; input.release(); command.tog
 function resume() { setState('playing'); input.lock(); }
 // The map frees the mouse but the mech can still be driven and the battle goes on.
 function toggleMap(on) { if (on) { command.toggle(world, false); input.release(); } tacmap.toggle(world, on); if (!on) input.lock(); input.panel = on ? 'map' : false; input.clear(); }
-function toggleCommand(on) { if (on) { tacmap.toggle(world, false); input.release(); command.toggle(world, true); } else { command.toggle(world, false); input.lock(); } input.panel = on; input.clear(); }
+function toggleCommand(on) { if (on) { tacmap.toggle(world, false); input.release(); command.toggle(world, true); } else { command.toggle(world, false); input.lock(); } input.panel = on ? 'menu' : false; input.clear(); if (on && input.device === 'pad') command.el.querySelector('button').focus(); }
 
 function onAction(a) {
   const act = (type, extra) => { const r = world.exec({ type, team: 0, ...extra }); if (!r.ok && r.reason) hud.note(r.reason, 'bad'); };
@@ -182,7 +184,7 @@ function frame(dt) {
   audio.ear = { x: world.mech.x, z: world.mech.z, yaw: view.cam.yaw }; audio.engine(world.mech, state === 'playing'); const heard = state === 'playing' || state === 'ending'; audio.vehicles(world, heard); audio.ambience(world, heard); audio.score(dt, world, state);
   if (state !== 'paused') view.sync(dt, state === 'menu' ? 1 : acc / DT);
   view.render();
-  if (state === 'playing' || state === 'ending') { hud.update(dt, world, view, targeting, input); if (command.open) { if (hud.slow === 0.1) command.update(); command.draw(dt); } if (tacmap.open) { tacmap.camYaw = view.cam.yaw; tacmap.frame(dt); } }
+  if (state === 'playing' || state === 'ending') { hud.update(dt, world, view, targeting, input); if (command.open) { if (hud.slow === 0.1) command.update(); } if (tacmap.open) { tacmap.camYaw = view.cam.yaw; tacmap.frame(dt); } }
 }
 function loop(t) { requestAnimationFrame(loop); const dt = Math.min(0.1, (t - last) / 1000 || 0); last = t; if (dt > 0) fps += (1 / dt - fps) * 0.05; frame(dt); }
 
@@ -202,7 +204,7 @@ function bind() {
 }
 const home = () => { closePage(); if (state === 'paused') pauseScreen(); else menuScreen(); };
 function openControls() {
-  open((el) => controlsScreen(el, { input, settings, onChange: () => { save('settings', settings); save('bindings', input.bindings.map); }, onBack: () => { home(); document.getElementById('controls').focus(); } }));
+  open((el) => controlsScreen(el, { input, settings, onChange: () => { save('settings', settings); save('bindings', { ...input.bindings.map, v: 2 }); }, onBack: () => { home(); document.getElementById('controls').focus(); } }));
 }
 function openSetup() {
   if (state !== 'menu') openMenu(); const shown = () => [settings.battle.map, settings.battle.rules.weather].join(); let drawn = shown();
@@ -214,14 +216,14 @@ function openHistory() {
     onOpen: (i) => open((q) => resultScreen(q, { result: load('results', [])[i], onHistory: openHistory, onMenu: openMenu })) }));
 }
 function menuScreen(problem = '') {
-  const kept = load('save', null), old = kept && describeSave(kept.world), s = summary(load('results', [])), b = configOf(settings.battle); document.body.dataset.state = 'menu';
-  screen.innerHTML = `<div class="main"><h1>Precinct Assault</h1><p>Mech'ini cephede sür, kuleleri ele geçir, tank ve uçaklarını savaşa gönder ve düşman karargâhını yık.</p>
+  const kept = load('save', null), old = kept && describeSave(kept.world), b = configOf(settings.battle); document.body.dataset.state = 'menu';
+  screen.innerHTML = `<div class="main"><h1>Precinct Assault</h1>
     ${problem ? `<p class="bad" role="alert">${problem}</p>` : ''}<nav>${old ? `<button id="goon" class="primary big">Savaşa devam et<small>${old.mapName}, ${DIFFICULTY[old.difficulty].name}, ${clock(old.time)}</small></button>` : ''}
-      <button id="play" class="${old ? '' : 'primary '}big">${old ? 'Yeni savaş' : 'Savaşa başla'}<small>${b.map.name}, ${DIFFICULTY[b.difficulty].name}${Object.keys(b.rules).length ? ', özel kurallar' : ''}${old ? '. Kayıtlı savaşın yerine geçer' : ''}</small></button>
+      <button id="play" class="${old ? '' : 'primary '}big">${old ? 'Yeni savaş' : 'Savaşa başla'}<small>${b.map.name}, ${DIFFICULTY[b.difficulty].name}</small></button>
       <button id="setup" class="big">Savaşı ayarla</button><button id="past" class="big">Savaş geçmişi</button><button id="controls" class="big">Kontroller</button></nav>
-    ${s.battles ? `<p>Son ${s.battles} savaşın ${s.wins} tanesini kazandın${s.draws ? `, ${s.draws} tanesi berabere bitti` : ''}.</p>` : ''}${keysHelp(!old)}${settingsForm()}</div>`; bind(); document.getElementById(old ? 'goon' : 'play').focus({ preventScroll: true });
+    <div class="folds">${keysHelp()}${settingsForm()}</div></div>`; bind(); document.getElementById(old ? 'goon' : 'play').focus({ preventScroll: true });
 }
-function pauseScreen() { screen.innerHTML = `<div class="main"><h1>Duraklatıldı</h1><p>${world.map.name}, ${DIFFICULTY[battle.difficulty].name}</p><nav><button id="resume" class="primary big">Devam et</button><button id="restart" class="big">Yeniden başlat</button><button id="controls" class="big">Kontroller</button><button id="menu" class="big">Kaydet ve çık</button></nav>${settingsForm(true)}${keysHelp()}</div>`; bind(); document.getElementById('resume').focus({ preventScroll: true }); }
+function pauseScreen() { screen.innerHTML = `<div class="main"><h1>Duraklatıldı</h1><p>${world.map.name}, ${DIFFICULTY[battle.difficulty].name}</p><nav><button id="resume" class="primary big">Devam et</button><button id="restart" class="big">Yeniden başlat</button><button id="controls" class="big">Kontroller</button><button id="menu" class="big">Kaydet ve çık</button></nav><div class="folds">${settingsForm()}${keysHelp()}</div></div>`; bind(); document.getElementById('resume').focus({ preventScroll: true }); }
 function result() {
   const w = world, o = w.over;
   return { win: o.winner === 0, draw: o.draw, reason: o.reason === 'time' ? 'time' : 'hq', time: Math.round(o.time), map: w.map.id, mode: battle.mode, difficulty: battle.difficulty, rules: configOf(battle).rules, date: new Date().toISOString(),

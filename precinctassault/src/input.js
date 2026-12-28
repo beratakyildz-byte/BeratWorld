@@ -5,7 +5,7 @@ import { Gamepad } from './gamepad.js';
 export class Input {
   constructor(canvas, bindings, { onAction, onLook, onZoom, onLockLost }) {
     this.canvas = canvas; this.bindings = bindings instanceof Bindings ? bindings : new Bindings(bindings); this.pad = new Gamepad();
-    this.keys = new Set(); this.taps = new Set(); this.active = false; this.free = false; this.panel = false; this.device = 'keys'; this.capture = null; this.refused = 0;
+    this.keys = new Set(); this.taps = new Set(); this.active = false; this.free = false; this.panel = false; this.device = 'keys'; this.capture = null; this.refused = 0; this.onPanel = null; this.onRelease = null; // onPanel(code): a menu takes a key first, onRelease(action): a key goes up
     navigator.keyboard?.getLayoutMap?.().then((m) => { this.bindings.layout = m; }).catch(() => {});
 
     const press = (code) => { const a = this.bindings.action(code); if (!a) return false; this.keys.add(a); if (a === 'fire1' || a === 'fire2') this.taps.add(a); onAction(a); return true; };
@@ -15,11 +15,12 @@ export class Input {
       if (!this.active) return;
       if (e.code === 'Escape') { if (!e.repeat) onAction('pause'); return; }
       if (e.target.closest && e.target.closest('select, input')) return;
-      if (this.panel === 'map' ? /^(Enter|Arrow.*)$/.test(e.code) : this.panel && /^(Tab|Space|Enter|Arrow.*)$/.test(e.code)) return; // these operate the open panel. The mech can still be driven while the map is open.
+      if (this.panel && /^(Enter|Arrow.*)$/.test(e.code)) return; // these operate the open menu or map. The mech can still be driven.
+      if (this.panel && this.onPanel && this.onPanel(e.code, e.repeat)) { e.preventDefault(); return; }
       if (!this.bindings.action(e.code)) return;
       e.preventDefault(); if (!e.repeat) press(e.code);
     }, true);
-    addEventListener('keyup', (e) => { const a = this.bindings.action(e.code); if (a) this.keys.delete(a); });
+    addEventListener('keyup', (e) => { const a = this.bindings.action(e.code); if (a) { this.keys.delete(a); if (this.active && this.onRelease) this.onRelease(a); } });
     addEventListener('blur', () => this.clear());
     addEventListener('mousedown', (e) => {
       if (this.capture) { e.preventDefault(); e.stopImmediatePropagation(); this.swallow = true; this.captured('Mouse' + e.button); return; }

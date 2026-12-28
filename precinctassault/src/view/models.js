@@ -2,15 +2,23 @@
 // so a tank costs four draw calls instead of thirty. Local +z is forward.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { detailed, plates } from './surface.js';
 
 export const PALETTE = {
   '-1': { main: 0x9a9280, trim: 0x6b6558, dark: 0x3b3933, glow: 0xffd27a },
   0: { main: 0xe9e5dd, trim: 0xc3202a, dark: 0x3b3d42, glow: 0xff5a35 },
   1: { main: 0x2b3a5c, trim: 0x2f7bea, dark: 0x161a24, glow: 0x46b8ff },
 };
-export const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.52, flatShading: true });
+export const bodyMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.52, flatShading: true }), 'metal');
+export const propMat = detailed(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.25, roughness: 0.68, flatShading: true }), 'prop'); // houses, crates, fences: worn, but without the joints of machines
 export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-export const wreckMat = new THREE.MeshStandardMaterial({ color: 0x1c1a19, metalness: 0.3, roughness: 0.95, flatShading: true });
+export const wreckMat = detailed(new THREE.MeshStandardMaterial({ color: 0x1c1a19, metalness: 0.3, roughness: 0.95, flatShading: true }), 'metal');
+
+// Faint shade at the foot of a part, as if the light had trouble getting there.
+function ground(g) {
+  const p = g.attributes.position, c = g.attributes.color; let low = Infinity, top = -Infinity; for (let i = 0; i < p.count; i++) { low = Math.min(low, p.getY(i)); top = Math.max(top, p.getY(i)); }
+  const h = Math.min(2.4, (top - low) * 0.5) || 1; for (let i = 0; i < p.count; i++) { const k = 0.7 + 0.3 * Math.min(1, (p.getY(i) - low) / h); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } return g;
+}
 
 // Box whose top face can be shrunk and shifted: the base shape for armor plates.
 export function wedge(w, h, d, tx = 1, tz = 1, shift = 0) {
@@ -26,7 +34,7 @@ export class Part {
   constructor(name) { this.name = name; this.solid = []; this.lit = []; }
   push(list, g, color, x, y, z, rx, ry, rz, boost) {
     g = g.index ? g.toNonIndexed() : g;
-    g.deleteAttribute('uv');
+    if (list === this.solid) g.setAttribute('face', new THREE.BufferAttribute(plates(g), 4)); g.deleteAttribute('uv');
     if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz);
     g.translate(x, y, z); g.computeVertexNormals();
     const c = new THREE.Color(color).multiplyScalar(boost), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -39,7 +47,7 @@ export class Part {
   both(f) { f(1, this); f(-1, this); return this; }
   build(x = 0, y = 0, z = 0) {
     const o = new THREE.Group(); o.name = this.name; o.position.set(x, y, z);
-    if (this.solid.length) { const m = new THREE.Mesh(mergeGeometries(this.solid), bodyMat); m.castShadow = m.receiveShadow = true; o.add(m); }
+    if (this.solid.length) { const m = new THREE.Mesh(ground(mergeGeometries(this.solid)), bodyMat); m.castShadow = m.receiveShadow = true; o.add(m); }
     if (this.lit.length) o.add(new THREE.Mesh(mergeGeometries(this.lit), glowMat));
     return o;
   }
@@ -366,7 +374,7 @@ const PROP = {
       for (const [x, z, a] of [[1.15, 1.5, 0.3], [-1.1, 1.2, 1.2], [1.05, -1.5, 0], [-1.2, -1.3, 0.7]]) p.add(cyl(0.36, 0.36, 0.22, 9), 0x191716, x, 0.14, z, 0.2, a, 0); for (let i = 0; i < 5; i++) p.add(wedge(0.4, 0.25, 0.35), 0x2c2623, Math.sin(i * 2.4) * 1.2, 0.35, Math.cos(i * 2.4) * 1.3, i, i, 0); }],
 };
 const propCache = new Map();
-export function propGeometry(type, ruin) { const k = type + ruin; if (!propCache.has(k)) { const p = new Part(k); PROP[type][ruin ? 1 : 0](p); propCache.set(k, mergeGeometries(p.solid)); } return propCache.get(k); }
+export function propGeometry(type, ruin) { const k = type + ruin; if (!propCache.has(k)) { const p = new Part(k); PROP[type][ruin ? 1 : 0](p); propCache.set(k, ground(mergeGeometries(p.solid))); } return propCache.get(k); }
 
 // The deck follows the curve that vehicles drive on, see Terrain.height.
 const DECK = { hw: 7.5, hl: 14.5, rise: 1.1 };

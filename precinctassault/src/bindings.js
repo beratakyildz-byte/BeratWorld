@@ -19,8 +19,8 @@ export const ACTIONS = {
   weapon3: { group: 'Silah seçimi', name: 'Ray topu', key: 'Digit3' },
   weapon4: { group: 'Silah seçimi', name: 'Havan', key: 'Digit4' },
   interact: { group: 'Komuta', name: 'Ele geçir / onar', key: 'KeyE' },
-  command: { group: 'Komuta', name: 'Komuta paneli', key: 'KeyM' },
-  map: { group: 'Komuta', name: 'Taktik harita', key: 'Tab' },
+  command: { group: 'Komuta', name: 'Savaş menüsü', key: 'Tab' },
+  map: { group: 'Komuta', name: 'Harita', key: 'KeyM' },
   topView: { group: 'Komuta', name: 'Tepeden görünüm', key: 'KeyC' },
 };
 // Escape always pauses (the browser itself uses it to release the mouse). The rest belong to the browser or the system.
@@ -33,6 +33,7 @@ const NAMES = {
 export class Bindings {
   constructor(saved = {}) {
     this.layout = null; this.map = {};
+    if (saved && !saved.v && saved.command === 'KeyM' && saved.map === 'Tab') saved = { ...saved, command: 'Tab', map: 'KeyM' }; // keys saved before the battle menu moved to Tab
     for (const a in ACTIONS) this.map[a] = ACTIONS[a].key;
     // Accept a saved set only if it is complete and free of conflicts.
     const all = Object.keys(ACTIONS).map((a) => (saved && saved[a]) || ACTIONS[a].key);
@@ -50,8 +51,9 @@ export class Bindings {
     this.index(); return { ok: true, swapped: other };
   }
   reset() { for (const a in ACTIONS) this.map[a] = ACTIONS[a].key; this.index(); }
-  label(action) {
-    const c = this.map[action]; if (!c) return '';
+  label(action) { return this.map[action] ? this.name(this.map[action]) : ''; }
+  /** The text printed on a key. */
+  name(c) {
     const l = this.layout && this.layout.get(c); // the letter printed on this keyboard, e.g. Turkish F
     return NAMES[c] || (l && l.trim() ? l.toLocaleUpperCase('tr') : c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num '));
   }

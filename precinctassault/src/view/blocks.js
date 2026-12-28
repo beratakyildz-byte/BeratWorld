@@ -2,6 +2,7 @@
 // The height field below a building is a blunt pyramid: ground level on the outline, full height four metres further in. So a wall may only
 // step back by p.free(y) at height y, otherwise that pyramid shows. The solid roof lies just above block.h, because shells stop there.
 import * as THREE from 'three';
+import { detailed } from './surface.js';
 import { Part, wedge, cyl } from './models.js';
 
 const random = (x, z) => { let s = (Math.round(x * 13 + z * 7919) + 77) | 0; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -429,6 +430,7 @@ export function buildBlocks(scene, world) {
   // The alpha of the vertex colour tells wall (1) from glass (0): glass is smooth and mirrors the sky, without a second draw call.
   const wall = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.08, roughness: 0.82, flatShading: true }), glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   wall.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix( 0.14, roughnessFactor, vColor.a ); metalnessFactor = mix( 0.7, metalnessFactor, vColor.a );'); };
+  detailed(wall, 'wall');
   const show = (m, solid) => { if (!m) return; m.castShadow = m.receiveShadow = solid; scene.add(m); };
   for (const q of quarters) show(bake(q, 'solid', wall), true);
   for (const i of [0, 2]) show(bake([...quarters[i], ...quarters[i + 1]], 'lit', glow), false);

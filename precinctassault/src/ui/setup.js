@@ -123,7 +123,7 @@ export function setupScreen(el, { battle, onChange = () => {}, onStart = () => {
       <section class="place" aria-live="polite"></section>
       <div class="maps" role="group" aria-label="Savaş alanı">${MAPS.map((m) => `<button data-map="${m.id}" style="--land:${rgb(m.mini.land)}"><canvas width="42" height="70" aria-hidden="true"></canvas><b>${m.name}</b><small>${WEATHER[m.weather] ? WEATHER[m.weather].name : 'Açık hava'}</small><small>${count(m, false)} kule, ${count(m, true)} ileri üs</small></button>`).join('')}</div></div>
     <aside><div class="modes" role="group" aria-label="Savaş türü">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}"><b>${m.name}</b><small>${m.about}</small></button>`).join('')}</div>
-      <section><h2>Zorluk</h2><div class="levels" role="group" aria-label="Zorluk">${Object.entries(DIFFICULTY).map(([k, d]) => `<button data-level="${k}">${d.name}</button>`).join('')}</div><p class="level" role="status"></p><p class="fair">Can, hasar ve gelir her zorlukta iki tarafta aynıdır.</p></section>
+      <section><h2>Zorluk</h2><div class="levels" role="group" aria-label="Zorluk">${Object.entries(DIFFICULTY).map(([k, d]) => `<button data-level="${k}">${d.name}</button>`).join('')}</div><p class="level" role="status"></p></section>
       <section class="rules"><div class="top"><h2>Kurallar</h2><button data-reset>Varsayılana dön</button></div><div class="list"></div></section>
       <footer><p class="sum" role="status"></p><button id="back">Geri</button><button id="start" class="primary">Savaşa başla</button></footer></aside></div>`;
   const box = el.firstElementChild, $ = (s) => box.querySelector(s), all = (s) => [...box.querySelectorAll(s)], own = (k) => (k in b.rules ? b.rules[k] : RULES[k].def);

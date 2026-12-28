@@ -87,6 +87,16 @@ export function canProduce(w, f, b, unit) {
   return { ok: true };
 }
 
+/** The building that has a unit ready first: the factory or an outpost. { ok, building } or { ok: false, reason }. */
+export function producerFor(w, f, unit) {
+  let best = null, wait = Infinity, no = null;
+  for (const b of producersOf(w, f.team)) {
+    const r = canProduce(w, f, b, unit); if (!r.ok) { no ||= r; continue; }
+    const t = b.queue.reduce((n, q) => n + q.total - q.t, 0) + UNITS[unit].time / PRODUCERS[b.type].speed; if (t < wait) { wait = t; best = b; }
+  }
+  return best ? { ok: true, building: best } : no;
+}
+
 export function enqueue(w, f, b, unit) {
   const r = canProduce(w, f, b, unit);
   if (!r.ok) return r;

@@ -1,18 +1,19 @@
 // The large tactical map: zoom, pan, select units and send them somewhere. The battle goes on while it is open.
 // Every order goes through world.exec, so the vehicles in the field carry out exactly what is drawn here.
-import { UNITS, STRUCTURES } from '../config.js';
+import { UNITS, STRUCTURES, REFIT } from '../config.js';
 import { seenBy } from '../sim/combat.js';
 import { drawMap, projection, ghosts } from './map.js';
-import { stateText, orderText, price, offText } from './units.js';
+import { stateText, orderText, offText } from './units.js';
+import { icon, cost } from './icons.js';
 import { STAGE_TEXT, stageOf } from '../sim/base.js';
-import { canRepair, canRebuild } from '../sim/structures.js';
+import { canRepair, canRebuild, canRefit, isTower } from '../sim/structures.js';
 
 const ZOOM = { min: 1, max: 6 }, DRAG = 5, REACH = 15;
 // Orders that need no place, and orders that wait for a click on the map.
-const NOW = { auto: 'Otonom', attackBase: 'Düşman üssüne saldır', follow: 'Beni takip et', hold: 'Mevziyi koru', retreat: 'Üsse çekil' };
+const NOW = { auto: ['auto', 'Serbest'], attackBase: ['attack', 'Saldır'], follow: ['follow', 'Takip et'], retreat: ['retreat', 'Çekil'] };
+const PLACE = { defend: ['defend', 'Burayı savun'], move: ['rush', 'Buraya git'] };
 const AIMED = { sweep: 'Saldırarak ilerle', move: 'Durmadan git', defend: 'Bu yeri savun', patrol: 'Devriye gez' };
 const SAY = { sweep: 'Buraya kadar savaşarak ilerle', move: 'Durmadan buraya git', defend: 'Burayı savun', patrol: 'Burada devriye gez' };
-const LEGEND = [['Beyaz ok', 'mechin'], ['Halkalı mavi ok', 'düşman mech\'i'], ['Daire', 'tank'], ['Ok ucu', 'hava aracı'], ['Küçük kare', 'topçu'], ['Artı', 'onarım aracı'], ['Baklava', 'kule'], ['Büyük kare', 'ileri üs ve üs yapıları'], ['İki paralel çizgi', 'köprü (kesik ve çarpılı: yıkık)'], ['Koyu mavi', 'derin su'], ['Açık mavi', 'sığ geçit'], ['Turuncu nokta', 'yakıt tankı'], ['Düz çizgi', 'taarruz rotası'], ['Kesik çizgi', 'diğer rotalar'], ['Nişangâh', 'saldırı hedefi'], ['Kalkan', 'savunma yeri'], ['Turuncu dalga', 'çatışma'], ['Soluk simge ve soru işareti', 'düşmanın son görüldüğü yer'], ['Sarı halka', 'drone işareti'], ['Koyu alan', 'şu an görülmüyor']];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pct = (e) => `%${Math.ceil((e.hp / e.maxHp) * 100)}`;
 const btn = (act, arg, text, cls = '') => `<button data-act="${act}" data-arg="${arg}" class="${cls}">${text}</button>`;
 
@@ -142,6 +143,7 @@ export class TacticalMap {
     else if (act === 'group') this.group(arg);
     else if (act === 'unit') { if (!this.picked.delete(+arg)) this.picked.add(+arg); }
     else if (act === 'repair' || act === 'rebuild') { const r = this.w.exec({ type: act, team: 0, building: +arg }); this.message = r.ok ? (act === 'repair' ? 'Onarım başladı' : 'Yeniden kurma başladı') : r.reason; this.bad = !r.ok; }
+    else if (act === 'refit') { const [id, to] = arg.split(':'), r = this.w.exec({ type: 'refit', team: 0, building: +id, to }); this.message = r.ok ? 'Kule dönüştürülüyor' : r.reason; this.bad = !r.ok; }
     else if (act === 'now') { this.tool = null; this.give({ type: arg }); }
     else if (act === 'aim') this.tool = this.tool === arg ? null : arg;
     this.slow = 0;
@@ -163,36 +165,26 @@ export class TacticalMap {
   }
 
   // --- side panel ---
-  // The building or bridge that was clicked: its state, what it is good for and the work it needs.
+  // The building or bridge that was clicked: how it is and the work it can get.
   place() {
     const w = this.w, e = this.spot && w.byId.get(this.spot); if (!e) return '';
-    const f = w.factions[0], deck = !!e.deck, ours = deck || e.team === 0, ruin = e.siteName ? e.disabled : !e.alive, d = STRUCTURES[e.type], side = deck ? 'Köprü' : ['Bizim', 'Düşman'][e.team] || 'Tarafsız', p = e.project;
-    const state = p ? `${p.kind === 'refit' ? 'Dönüştürülüyor' : 'Yeniden kuruluyor'}, ${Math.ceil(p.total - p.t)} sn` : e.disabled && !ruin ? offText(w, e) : `${STAGE_TEXT[stageOf(e)]}, ${pct(e)}${e.repair > 0 ? ', onarılıyor' : ''}`;
-    let act = '', why = '';
+    const f = w.factions[0], ours = !!e.deck || e.team === 0, ruin = e.siteName ? e.disabled : !e.alive, p = e.project, full = e.hp > e.maxHp * 0.99;
+    const state = p ? `${p.kind === 'refit' ? 'Dönüştürülüyor' : 'Yeniden kuruluyor'}, ${Math.ceil(p.total - p.t)} sn` : e.disabled && !ruin ? offText(w, e) : `${STAGE_TEXT[stageOf(e)]}${e.repair > 0 ? ', onarılıyor' : ''}`; let act = '';
     if (!p && (ours || ruin)) {
-      const r = ruin ? canRebuild(w, f, e) : canRepair(w, f, e); why = r.ok || (!ruin && e.hp > e.maxHp * 0.99) ? '' : r.reason;
-      if (r.cost) act = btn(ruin ? 'rebuild' : 'repair', e.id, `${ruin ? 'Yeniden kur' : 'Onar'} (${price(r.cost)})`, r.ok ? 'primary' : '');
+      const r = ruin ? canRebuild(w, f, e) : canRepair(w, f, e); if (r.cost && (ruin || !full)) act += `<button data-act="${ruin ? 'rebuild' : 'repair'}" data-arg="${e.id}" class="job ${r.ok ? 'primary' : ''}">${icon('repair')}<b>${ruin ? 'Yeniden kur' : 'Onar'}</b><span class="cost">${cost(r.cost, f)}</span></button>`;
+      if (!ruin && e.siteName && isTower(e.type)) act += Object.keys(REFIT).filter((k) => STRUCTURES[k] && k !== e.type).map((k) => `<button data-act="refit" data-arg="${e.id}:${k}" class="job ${canRefit(w, f, e, k).ok ? '' : 'off'}"><b>${STRUCTURES[k].name.replace(/ Kule(si)?$/, '')}</b><span class="cost">${cost(REFIT[k], f)}</span></button>`).join('');
     }
-    const hint = deck ? 'Kara araçları nehri köprülerden ve sığ geçitten aşar. Yıkılırsa üstündekiler düşer, herkes başka yol arar.' : d.hint || '';
-    return `<h3>${e.siteName || e.name}</h3><p class="tip">${side}. ${state}${hint ? `<br>${hint}.` : ''}${why ? `<br><span class="why">${why}</span>` : ''}</p>${act ? `<div class="orders">${act}</div>` : ''}`.replace('..', '.');
+    return `<div class="place"><b>${e.siteName || e.name}</b><small>${state}</small><div class="bar"><i class="t${e.team}" style="transform:scaleX(${(Math.max(0, e.hp) / e.maxHp).toFixed(2)})"></i></div>${act}</div>`;
   }
   panel() {
-    const w = this.w, us = w.units(0), n = (f) => us.filter(f).length, air = n((u) => u.cls === 'air'), sel = us.filter((u) => this.picked.has(u.id)), pad = this.input.device === 'pad', L = (a) => this.input.pad.label(a);
-    const same = (list) => sel.length && sel.length === us.filter(list).length && sel.every(list), who = sel.length ? `${sel.length} seçili birlik` : `Tüm birlikler (${us.length}) ve yeni üretilenler`;
-    const groups = [['all', `Tümü (${us.length})`, !sel.length], ['ground', `Kara (${us.length - air})`, same((u) => u.cls !== 'air')], ['air', `Hava (${air})`, same((u) => u.cls === 'air')], ...Object.keys(UNITS).filter((k) => n((u) => u.type === k)).map((k) => [k, `${UNITS[k].short} (${n((u) => u.type === k)})`, same((u) => u.type === k)])];
-    const seen = [...w.units(1), w.mechs[1]].filter((e) => e.alive && seenBy(w, 0, e)).length, lost = ghosts(w).length;
-    const h = `<div class="row"><h2>Taktik harita</h2>${btn('close', '', 'Kapat')}</div>
-      <div class="orders">${btn('zoom', 1.4, 'Yaklaş')}${btn('zoom', 0.7, 'Uzaklaş')}${btn('zoom', 0, 'Tüm harita')}</div>
-      <p class="tip">Görünen düşman: ${seen}, izi kaybolan: ${lost}. Keşfedilen alan: %${Math.round(w.factions[0].fog.explored() * 100)}</p>
-      ${this.place()}<h3>Kime: ${who}</h3><div class="orders">${groups.map(([k, t, on]) => btn('group', k, t, on ? 'on' : '')).join('')}</div>
-      <h3>Emir</h3><div class="orders">${Object.entries(NOW).map(([k, t]) => btn('now', k, t)).join('')}</div>
-      <h3>Haritada yer seçerek</h3><div class="orders">${Object.entries(AIMED).map(([k, t]) => btn('aim', k, t, this.tool === k ? 'on' : '')).join('')}</div>
-      <p class="say ${this.bad ? 'bad' : ''}">${this.message || (this.tool ? `${pad ? L('interact') : 'Haritaya tıkla'}: ${SAY[this.tool].toLocaleLowerCase('tr')}` : '&nbsp;')}</p>
-      <h3>Birlikler</h3>
-      <div class="who">${us.map((u) => `<button data-act="unit" data-arg="${u.id}" class="${this.picked.has(u.id) ? 'on' : ''}"><b>${UNITS[u.type].short}</b><small>${stateText(u)}</small><span class="bar"><i style="transform:scaleX(${(u.hp / u.maxHp).toFixed(2)})"></i></span></button>`).join('') || '<p class="tip">Sahada birliğin yok.</p>'}</div>
-      <p class="tip">${pad ? `Sağ çubuk: imleç. ${L('jump')}: seç, ${L('interact')}: emir ver, ${L('transform')}: tümü, ${L('ability')} ve ${L('weaponNext')}: emir türü, ✚ yukarı ve aşağı: yakınlık, ${L('melee')}: kapat.` : 'Sol tık: seç, sürükle: grup seç, çift tık: aynı türden hepsi. Sağ tık: düşmana saldır, noktayı ele geçir, birliğe eşlik et ya da oraya ilerle. Tekerlek: yakınlık. Sağ tuşla sürükle: haritayı kaydır.'}</p>
-      <details><summary>Simgeler</summary><dl>${LEGEND.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></details>`;
-    if (h === this.html) return; const open = this.side.querySelector('details')?.open, a = document.activeElement, key = this.side.contains(a) && a.dataset.act ? `[data-act="${a.dataset.act}"][data-arg="${a.dataset.arg}"]` : null;
-    this.html = h; this.side.innerHTML = h; if (open) this.side.querySelector('details').open = true; if (key) this.side.querySelector(key)?.focus({ preventScroll: true });
+    const w = this.w, us = w.units(0), air = (u) => u.cls === 'air', sel = us.filter((u) => this.picked.has(u.id)), pad = this.input.device === 'pad', L = (a) => this.input.pad.label(a), same = (list) => sel.length && sel.length === us.filter(list).length && sel.every(list);
+    const key = (act, arg, pic, text, on) => `<button data-act="${act}" data-arg="${arg}" class="cmd${on ? ' on' : ''}">${icon(pic)}<b>${text}</b></button>`;
+    const h = `<div class="row"><h2>Harita</h2><button data-act="close" data-arg="" class="x" aria-label="Kapat">${icon('close')}</button></div>
+      <div class="cmds three">${key('group', 'all', 'all', 'Hepsi', !sel.length)}${key('group', 'ground', 'army', 'Kara', same((u) => !air(u)))}${key('group', 'air', 'air', 'Hava', same(air))}</div>
+      <div class="who">${us.map((u) => `<button data-act="unit" data-arg="${u.id}" class="${this.picked.has(u.id) ? 'on' : ''}" title="${UNITS[u.type].short}: ${stateText(u)}"><i class="thumb t-${u.type}"></i><span class="bar"><i style="transform:scaleX(${(u.hp / u.maxHp).toFixed(2)})"></i></span></button>`).join('')}</div>
+      <div class="cmds three">${Object.entries(NOW).map(([k, [pic, t]]) => key('now', k, pic, t)).join('')}${Object.entries(PLACE).map(([k, [pic, t]]) => key('aim', k, pic, t, this.tool === k)).join('')}</div>
+      ${this.place()}<p class="say ${this.bad ? 'bad' : ''}">${this.message || (this.tool ? `${pad ? L('interact') : 'Haritaya tıkla'}: ${SAY[this.tool].toLocaleLowerCase('tr')}` : pad ? `${L('jump')} seç, ${L('interact')} gönder` : 'Sol tık seç, sağ tık gönder')}</p>`;
+    if (h === this.html) return; const a = document.activeElement, focus = this.side.contains(a) && a.dataset.act ? `[data-act="${a.dataset.act}"][data-arg="${a.dataset.arg}"]` : null;
+    this.html = h; this.side.innerHTML = h; if (focus) this.side.querySelector(focus)?.focus({ preventScroll: true });
   }
 }

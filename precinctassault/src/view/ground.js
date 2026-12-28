@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, blockGap } from '../sim/terrain.js';
 import { HAZARD } from '../config.js';
+import { detailed } from './surface.js';
 
 const own = (o) => { o.userData.own = true; return o; }; // freed together with the scene
 const rnd = (a) => (Math.random() - 0.5) * 2 * a;
@@ -29,7 +30,7 @@ export function lavaMaterial() {
 }
 
 export function buildTerrain(scene, t) {
-  const { nx, nz, h } = t, m = t.map, C = m.colors, n = nx * nz, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [];
+  const { nx, nz, h } = t, m = t.map, C = m.colors, n = nx * nz, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), land = new Float32Array(n * 2), idx = [];
   const c = {}; for (const k in C) c[k] = new THREE.Color(C[k]); const q = new THREE.Color(), white = new THREE.Color(0xffffff), sea = m.edge && m.edge.sea ? m.edge.level : -1e9;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i, x = i * CELL - m.halfX, z = j * CELL - m.halfZ, sl = t.slope(x, z, 3), rd = t.roadDist(x, z), spot = (Math.sin(x * 0.13 + Math.sin(z * 0.07) * 3) * Math.cos(z * 0.11) * 0.5 + 0.5) * (m.flora === 'palm' ? 1.5 : 1);
@@ -40,6 +41,7 @@ export function buildTerrain(scene, t) {
     if (wall) q.lerp(c.pad, 0.6);
     if (rd < m.roadWidth + 3) q.lerp(c.road, Math.min(0.75, (m.roadWidth + 3 - rd) / 5));
     const near = t.rivers.find((r) => x > r.box[0] - 6 && x < r.box[1] + 6 && z > r.box[2] - 6 && z < r.box[3] + 6), sd = near ? t.shore(near, x, z) : 99, wet = sd < 5 ? near.level - h[k] : 0;
+    land[k * 2] = Math.max(0, Math.min(1, (m.roadWidth + 2 - rd) / 3)); land[k * 2 + 1] = near && !near.lava && sd < 16 ? near.level - h[k] : sea > -1e8 && Math.max(Math.abs(x) - m.playX, Math.abs(z) - m.playZ) > -16 ? sea - h[k] : -9; // for the fine detail: road, depth below the water
     if (wet > 0) q.lerp(c.bed, Math.min(1, 0.6 + wet * 0.3)); else if (sd < 11) q.lerp(c.shore, (1 - sd / 11) * 0.65);
     if (h[k] < sea) q.lerp(c.bed, Math.min(1, 0.4 + (sea - h[k]) * 0.2)); else if (h[k] < sea + 1.6 && Math.max(Math.abs(x) - m.playX, Math.abs(z) - m.playZ) > -14) q.lerp(c.shore, 0.75);
     if (c.ice && t.iceAt(x, z)) q.copy(c.ice).lerp(white, Math.max(0, Math.sin(x * 0.21 + z * 0.33) * Math.sin(z * 0.17 - x * 0.09)) * 0.35);
@@ -51,8 +53,8 @@ export function buildTerrain(scene, t) {
     const a = k, d = k + 1, b = k + nx, e = k + nx + 1; // matches Terrain.height
     if (j < (nz - 1) / 2) idx.push(a, b, e, a, e, d); else idx.push(a, b, d, b, e, d);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const mesh = own(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: grainMap(), color: 0xffffff, roughness: m.flora === 'pine' ? 0.8 : 0.96, metalness: 0, flatShading: true }))); mesh.material.color.setScalar(1.7); // makes up for the grey of the grain
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('land', new THREE.BufferAttribute(land, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const mesh = own(new THREE.Mesh(g, detailed(new THREE.MeshStandardMaterial({ vertexColors: true, map: grainMap(), color: 0xffffff, roughness: m.flora === 'pine' ? 0.8 : 0.96, metalness: 0, flatShading: true }), 'ground', { snow: m.flora === 'pine' ? 1 : 0 }))); mesh.material.color.setScalar(1.7); // makes up for the grey of the grain
   mesh.receiveShadow = mesh.castShadow = true; scene.add(mesh); return mesh;
 }
 
@@ -93,8 +95,8 @@ const FLORA = {
 export function buildFlora(scene, w) {
   const t = w.terrain, m = w.map, sea = m.edge && m.edge.sea ? m.edge.level : -1e9, o = new THREE.Object3D(), c = new THREE.Color();
   const free = (x, z) => t.roadDist(x, z) > m.roadWidth + 2 && !t.riverAt(x, z) && !t.iceAt(x, z) && !t.blockAt(x, z, 1) && !t.pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.r) && t.land(x, z) > sea + 0.4;
-  const make = (geo, count, color, a, b, { tall = false, low = false, stone = false } = {}) => {
-    const im = own(new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: !!geo.attributes.color, roughness: 0.95, flatShading: true }), count)), ex = tall ? m.halfX - m.playX - 4 : 15; let n = 0;
+  const make = (geo, count, color, a, b, { tall = false, low = false, stone = false, sway = false } = {}) => {
+    const im = own(new THREE.InstancedMesh(geo, detailed(new THREE.MeshStandardMaterial({ vertexColors: !!geo.attributes.color, roughness: 0.95, flatShading: true }), sway ? 'plant' : 'stone'), count)), ex = tall ? m.halfX - m.playX - 4 : 15; let n = 0;
     for (let tries = 0; n < count && tries < count * 14; tries++) {
       const x = rnd(m.playX + ex), z = rnd(m.playZ + ex); if (!free(x, z)) continue;
       if (tall) { const wide = w.nav.isBlocked(x, z) && [[5, 0], [-5, 0], [0, 5], [0, -5]].every(([p, q]) => w.nav.isBlocked(x + p, z + q)); if (!wide || t.slope(x, z) > 1.1 || (low && t.land(x, z) > 14)) continue; }
@@ -106,7 +108,7 @@ export function buildFlora(scene, w) {
   };
   const st = new THREE.Color(m.colors.rock).lerp(new THREE.Color(m.colors.sand), 0.25);
   make(new THREE.DodecahedronGeometry(1), m.flora === 'rubble' ? 120 : 420, st, 0.35, 1.65, { stone: true });
-  for (const [f, count, color, a, b, extra] of FLORA[m.flora] || FLORA.scrub) make(f(), count, color, a, b, extra);
+  for (const [f, count, color, a, b, extra] of FLORA[m.flora] || FLORA.scrub) make(f(), f === tuft ? count * 2 : count, color, a, b, { ...extra, sway: f === tuft || f === palm || f === pine });
 }
 
 // Beyond the border: open sea, the silhouette of a city, or simply more land.
@@ -116,18 +118,18 @@ export function buildHorizon(scene, w, wave) {
     const g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2); if (tile) { const u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / tile, p.getZ(i) / tile); }
     const q = own(new THREE.Mesh(g, mat)); q.position.y = y; q.receiveShadow = true; scene.add(q); return q;
   };
-  if (E.sea) return frame(m.playX + 1, m.playZ + 1, E.level - 0.06, new THREE.MeshStandardMaterial({ color: m.colors.water, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.93, normalMap: wave, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 1.1 }), 14);
+  if (E.sea) return frame(m.playX + 1, m.playZ + 1, E.level - 0.06, detailed(new THREE.MeshStandardMaterial({ color: m.colors.water, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.93, normalMap: wave, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 1.1 }), 'water'), 14);
   frame(m.halfX - 1, m.halfZ - 1, (E.h ?? 30) * 0.72, new THREE.MeshStandardMaterial({ color: new THREE.Color(m.colors.rock).lerp(new THREE.Color(m.colors.sandDark), 0.5), roughness: 1 }));
   if (E.skyline) skyline(scene, m); else if (m.flora === 'scrap') chimneys(scene, m);
   return null;
 }
 function skyline(scene, m) {
-  const n = 64, data = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 4, cell = ((i >> 2) * 31 + (j >> 2) * 17) % 23, lit = i % 4 > 0 && i % 4 < 3 && j % 4 > 0 && j % 4 < 3 && cell < 7; const c = lit ? (cell < 4 ? [255, 196, 120] : [120, 190, 255]) : [0, 0, 0]; data.set([...c, 255], k); }
+  const n = 64, data = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 4, cell = ((i >> 2) * 31 + (j >> 2) * 17) % 23, lit = i % 4 > 0 && i % 4 < 3 && j % 4 === 1 && cell < 6; const c = lit ? (cell < 4 ? [255, 196, 120] : [120, 190, 255]) : [0, 0, 0]; data.set([...c, 255], k); }
   const tex = new THREE.DataTexture(data, n, n); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
-  const parts = [], put = (x, z) => { const b = 14 + Math.random() * 20, d = 14 + Math.random() * 20, h = 26 + Math.random() ** 2 * 85, g = new THREE.BoxGeometry(b, h, d), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) * b) / 34 + x, (u.getY(i) * h) / 34); g.translate(x, h / 2 - 4, z); parts.push(g); };
+  const parts = [], put = (x, z) => { const b = 14 + Math.random() * 20, d = 14 + Math.random() * 20, h = 26 + Math.random() ** 2 * 85, g = new THREE.BoxGeometry(b, h, d), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) * b) / 26 + x, (u.getY(i) * h) / 40); g.translate(x, h / 2 - 4, z); parts.push(g); };
   for (let z = -m.playZ - 30; z <= m.playZ + 30; z += 34) for (const s of [1, -1]) { put(s * (m.playX + 32 + Math.random() * 12), z + rnd(6)); put(s * (m.playX + 80 + Math.random() * 40), z + rnd(14)); }
   for (let x = -m.playX - 10; x <= m.playX + 10; x += 34) for (const s of [1, -1]) { put(x + rnd(6), s * (m.playZ + 34 + Math.random() * 12)); put(x + rnd(14), s * (m.playZ + 84 + Math.random() * 40)); }
-  const mesh = own(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0x3a3e4c, roughness: 0.7, metalness: 0.2, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.75 }))); scene.add(mesh);
+  const mesh = own(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0x3a3e4c, roughness: 0.7, metalness: 0.2, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.5 }))); scene.add(mesh);
 }
 function chimneys(scene, m) {
   const parts = [], put = (x, z) => { const h = 40 + Math.random() * 34, r = 3 + Math.random() * 2.5; parts.push(new THREE.CylinderGeometry(r * 0.62, r, h, 10).translate(x, h / 2, z), new THREE.BoxGeometry(24 + Math.random() * 20, 16 + Math.random() * 14, 20 + Math.random() * 14).translate(x + rnd(20), 16, z + rnd(16))); };
