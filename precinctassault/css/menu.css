@@ -1,0 +1,87 @@
+/* Battle setup, result and history. Everything is scoped to .pa inside #screen, so no other screen can change. */
+#screen:has(> .pa) { padding: 0; place-items: stretch; overflow: hidden; background: linear-gradient(90deg, rgba(18, 13, 11, .86), rgba(18, 13, 11, .62) 45%, rgba(18, 13, 11, .2)), linear-gradient(0deg, rgba(18, 13, 11, .9), transparent 62%); }
+#screen:has(> :is(.pa-result, .pa-history)) { background: linear-gradient(90deg, rgba(18, 13, 11, .84), rgba(18, 13, 11, .76) 40%); } /* text up to the edge of the column: readable over snow too */
+#screen > .pa {
+  --own: var(--red); --foe: var(--blue); --side: min(27.5em, 36vw); --pad: clamp(18px, 2.4vw, 56px); --small: max(12px, .86em);
+  width: 100%; max-width: none; height: 100vh; min-height: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--side); font-size: clamp(14px, min(.95vw, 1.7vh), 23px); line-height: 1.35;
+
+  h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; } ul, ol { list-style: none; } p { max-width: none; color: var(--text); }
+  h2 { font-size: 1.2em; font-weight: 600; } small { font-size: var(--small); }
+  .stage-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: calc(var(--pad) * .8) var(--pad) var(--pad); }
+  aside { display: flex; flex-direction: column; gap: 1em; min-width: 0; min-height: 0; padding: calc(var(--pad) * .8) calc(var(--pad) * .75); background: rgba(20, 17, 16, .93); border-left: 1px solid var(--line); }
+  button { padding: .5em .95em; } button[aria-pressed=true] { border-color: var(--gold); color: var(--gold); background: rgba(255, 207, 120, .1); }
+  .primary { font-size: 1.3em; font-weight: 600; padding: .55em 1.2em; }
+  footer { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
+}
+
+/* Setup: the chosen battlefield is the title of the page, its live scene the picture. */
+#screen > .pa-setup {
+  h1 { font-size: 1.3em; font-weight: 400; line-height: 1.2; letter-spacing: 0; color: var(--text); }
+  .place { margin-top: auto; padding: .4em 0 1.6em; }
+  .place h2 { font-size: clamp(52px, min(8.4vw, 15vh), 210px); font-stretch: 75%; font-weight: 700; line-height: .95; letter-spacing: -.015em; margin-left: -.03em; white-space: nowrap; text-shadow: 0 2px 30px rgba(18, 13, 11, .5); animation: pa-title .32s cubic-bezier(.2, .8, .2, 1); }
+  .place p { font-size: 1.2em; margin: .55em 0 .7em; max-width: 34em; text-wrap: pretty; }
+  .place ul { display: flex; flex-wrap: wrap; gap: .3em 1.5em; color: var(--gold); }
+  .place li::before { content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .6em; background: currentColor; } .place .tower::before { transform: rotate(45deg); } .place .deck::before { height: .2em; width: .95em; vertical-align: .22em; } .place :is(.sky, .lake, .vent)::before { border-radius: 50%; background: none; box-shadow: inset 0 0 0 2px currentColor; } .place .lake::before { width: 1em; background: #a8dcf2; box-shadow: none; } .place .vent::before { background: #ff9a3c; box-shadow: none; }
+  .maps { display: flex; align-items: flex-end; gap: .75em; }
+  .maps button { flex: 1 1 0; min-width: 0; max-width: 17em; padding: 0; border: 0; border-radius: 3px; background: none; text-align: left; color: var(--text); transition: flex-grow .2s ease-out; }
+  .maps canvas { display: block; width: 100%; aspect-ratio: 42 / 70; border-radius: 3px; background: var(--land); border-top: 3px solid transparent; filter: brightness(.7) saturate(.85); transition: filter .2s; }
+  .maps button:hover canvas { filter: brightness(.9); } .maps b { display: block; margin-top: .4em; font-weight: 600; font-size: 1.08em; line-height: 1.2; white-space: nowrap; } .maps small { display: block; white-space: nowrap; color: #d3c8bc; line-height: 1.3; }
+  .maps [aria-pressed=true] { flex-grow: 1.34; } .maps [aria-pressed=true] canvas { filter: none; border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255, 207, 120, .5), 0 6px 26px rgba(0, 0, 0, .5); } .maps [aria-pressed=true] b { color: var(--gold); }
+  .modes, .levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; } .modes button + button, .levels button + button { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; } .modes button:first-child, .levels button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; } .levels button:nth-child(2), .levels button:nth-child(3) { border-radius: 0; }
+  .modes button, .levels button { position: relative; padding-inline: .4em; } .modes [aria-pressed=true], .levels [aria-pressed=true] { z-index: 1; } .modes b { display: block; font-size: 1.15em; font-weight: 600; } .modes small { color: var(--dim); }
+  .level { margin-top: .6em; min-height: 2.7em; text-wrap: pretty; } .levels { margin-top: .5em; } .fair { color: var(--dim); font-size: var(--small); margin-top: .3em; }
+  .rules { display: flex; flex-direction: column; min-height: 0; flex: 1; } .top { display: flex; justify-content: space-between; align-items: center; } .top button { font-size: var(--small); padding: .25em .7em; }
+  .list { margin: .4em calc(var(--pad) * -.25) 0; padding: 2px calc(var(--pad) * .25); overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 236, 214, .35) transparent; }
+  .rule { display: grid; grid-template-columns: 1fr 11.2em; align-items: center; padding: .14em 0; } .rule.more { border-top: 1px solid var(--line); margin-top: .3em; padding-top: .4em; }
+  select { font: inherit; color: var(--text); background: #2b2420; border: 1px solid var(--line); border-radius: 3px; padding: .12em .35em; width: 100%; } .changed label { color: var(--gold); } .changed select { color: var(--gold); border-color: rgba(255, 207, 120, .55); } option { color: var(--text); }
+  aside footer { border-top: 1px solid var(--line); padding-top: .9em; } .sum { flex: 1 0 100%; font-size: var(--small); color: #d3c8bc; } #start { flex: 1; } #back { padding-block: .95em; }
+}
+@keyframes pa-title { from { opacity: 0; transform: translateX(-.18em); } }
+
+/* Result: the verdict stands over the battlefield, the evidence beside it. */
+#screen > .pa-result {
+  --side: minmax(0, 1.75fr);
+  h1 { font-size: clamp(56px, min(9vw, 17vh), 230px); font-stretch: 75%; font-weight: 700; line-height: .9; margin: 0 0 -.02em -.03em; letter-spacing: -.015em; animation: pa-title .45s cubic-bezier(.2, .8, .2, 1); } &.win h1 { color: var(--gold); } &.loss h1 { color: #ff8a78; }
+  .stage-left { gap: 1.1em; } .why { font-size: 1.3em; line-height: 1.25; text-wrap: balance; } .where { color: #d3c8bc; margin-top: -.6em; } .where small { display: block; color: var(--gold); margin-top: .2em; }
+  .hqs { display: grid; gap: .6em; } .hqs div { display: grid; grid-template-columns: 1fr auto; } .hqs b { font-variant-numeric: tabular-nums; } .hqs i { grid-column: 1 / -1; height: .55em; margin-top: .2em; border-radius: 2px; background: linear-gradient(90deg, var(--c) calc(var(--v) * 100%), rgba(0, 0, 0, .55) 0); } .hqs .own { --c: var(--own); } .hqs .foe { --c: var(--foe); }
+  .advice { border-top: 1px solid var(--line); padding-top: .8em; } .advice h2 { font-size: 1em; color: var(--gold); } .advice p { margin-top: .35em; text-wrap: pretty; }
+  .stage-left footer { margin-top: auto; } .stage-left .primary { flex: 1 0 100%; }
+  nav { display: flex; gap: .5em; border-bottom: 1px solid var(--line); margin-bottom: -.2em; } nav button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: .1em .3em .5em; margin-right: 1em; font-size: 1.15em; color: #d3c8bc; } nav [aria-pressed=true] { background: none; border-color: var(--gold); }
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .9em; } .kinds { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; } .kinds button { padding: .3em .8em; } .unit-text { margin-left: auto; color: #d3c8bc; font-size: var(--small); font-variant-numeric: tabular-nums; }
+  .chart { flex: 1; min-height: 130px; position: relative; } .chart svg { position: absolute; inset: 0; display: block; font-size: max(12px, .86em); font-variant-numeric: tabular-nums; } .chart text { fill: #c9beb2; } .chart path { fill: none; } .grid { stroke: rgba(255, 236, 214, .11); } .tick { stroke: var(--dim); } .now { stroke: var(--gold); }
+  .chart path.own { stroke: var(--own); stroke-width: 2.6; } .chart path.foe { stroke: var(--foe); stroke-width: 2.2; stroke-dasharray: 7 4; } .chart circle.own, .chart text.own { fill: #ff7c67; } .chart circle.foe, .chart text.foe { fill: var(--foe); } .chart text:is(.own, .foe) { font-weight: 600; }
+  .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.6em; align-items: start; } .none { color: #d3c8bc; }
+  .versus { table-layout: fixed; font-size: max(12px, .93em); } .versus caption { text-align: left; font-weight: 600; font-size: 1.1em; padding-bottom: .1em; } .versus :is(td, th) { padding: .2em 0; border-bottom: 1px solid rgba(255, 236, 214, .09); }
+  .versus thead :is(th, td) { font-size: var(--small); border: 0; padding: 0 0 .1em; } .versus thead th { text-align: left; color: #ff7c67; } .versus thead th:last-child { text-align: right; color: var(--foe); } .versus col.n { width: 4.4em; } .versus col.name { width: 9.6em; } .versus tbody th { text-align: center; color: var(--text); white-space: nowrap; }
+  .versus td.n { text-align: right; font-variant-numeric: tabular-nums; } .versus td.n:first-child { text-align: left; } .versus .b i { display: block; height: .5em; border-radius: 1px; min-width: 0; } .versus .own i { margin-left: auto; background: var(--own); } .versus .foe i { background: var(--foe); }
+  [data-body=events] { flex-direction: row; gap: 2.6em; } [data-body=events] > section { flex: 1.15; min-width: 0; overflow: auto; scrollbar-width: thin; } [data-body=events] > .fleet { flex: 1; } .fleet col.name { width: 7.4em; }
+  .legend { display: flex; gap: 1.4em; margin: .2em 0 .9em; color: #d3c8bc; font-size: var(--small); } .legend span::before, .log li::before { content: ''; display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--own); } .legend span::before { margin-right: .5em; } .legend .foe::before, .log .foe::before { border-radius: 0; background: #14110f; box-shadow: inset 0 0 0 2px var(--foe); }
+  .log li { position: relative; display: grid; grid-template-columns: 3.4em 1.7em 1fr; padding: .32em 0; align-items: baseline; } .log li::before { grid-column: 2; grid-row: 1; z-index: 1; } .log .none::before { background: var(--dim); } .log time { grid-column: 1; grid-row: 1; color: #d3c8bc; font-variant-numeric: tabular-nums; } .log li::after { content: ''; position: absolute; left: 3.7em; top: 0; bottom: 0; width: 1px; background: var(--line); }
+}
+#screen > .pa .facts { display: flex; justify-content: flex-start; gap: .9em 1.9em; } #screen > .pa .facts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; } #screen > .pa .facts dt { max-width: 7em; line-height: 1.2; margin-top: .2em; color: #d3c8bc; font-size: var(--small); } #screen > .pa .facts dd { font-size: 1.95em; line-height: 1.05; font-stretch: 85%; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* History */
+#screen > .pa-history {
+  --side: minmax(0, 1.75fr);
+  h1 { font-size: clamp(44px, min(6.6vw, 13vh), 160px); font-stretch: 75%; font-weight: 700; line-height: .92; margin: 0 0 .1em -.03em; }
+  .stage-left { gap: 1.3em; } .total { font-size: 1.5em; line-height: 1.25; } .total .win { color: var(--gold); } .streak { font-size: 1.15em; } .streak.win { color: var(--gold); } .stage-left footer { margin-top: auto; } .sure { border-color: #ff9c8c; color: #ff9c8c; }
+  aside { padding-right: calc(var(--pad) * .4); } .battles { overflow: auto; padding: 3px calc(var(--pad) * .35) 3px 3px; scrollbar-width: thin; scrollbar-color: rgba(255, 236, 214, .35) transparent; }
+  .battles button { display: grid; grid-template-columns: 4.6em 5.4em minmax(0, 1.4fr) minmax(0, .8fr) 4em 9.6em; gap: 1em; align-items: center; width: 100%; padding: .3em .9em .3em .3em; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; } .battles button:hover { background: rgba(255, 240, 220, .09); }
+  .battles canvas { width: 4.6em; height: 2.9em; object-fit: cover; border-radius: 2px; background: #3a302a; } .battles b { font-size: 1.15em; font-weight: 600; } .battles .win b { color: var(--gold); } .battles .loss b { color: #ff8a78; } .battles .map { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .time { text-align: right; font-variant-numeric: tabular-nums; } .date { text-align: right; color: #d3c8bc; font-size: var(--small); white-space: nowrap; }
+}
+
+/* Small windows: tighter letters and only the most important advice, so that no button is pushed off the page. */
+@media (max-width: 1240px) { #screen > .pa-setup .maps { gap: .55em; b, small { font-stretch: 75%; } } #screen > .pa-result { .tables { column-gap: 1.4em; } .versus tbody th { font-stretch: 78%; } .versus col.name { width: 7.6em; } } #screen > .pa .facts { gap: .9em 1.3em; } #screen > .pa-result .stage-left button:not(.primary) { padding-inline: .65em; } }
+@media (max-height: 700px) and (min-width: 941px) {
+  #screen > .pa-setup { aside { gap: .7em; } .fair, .modes small { display: none; } .place { padding-bottom: 1em; } .rule { padding: .08em 0; } }
+  #screen > .pa-result { h1 { font-size: clamp(48px, 14vh, 100px); } .stage-left { gap: .8em; } .advice p + p { display: none; } }
+}
+/* Narrow windows: one column that scrolls, the start button stays at the bottom edge. */
+@media (max-width: 940px) {
+  #screen:has(> .pa) { overflow: auto; background: rgba(18, 13, 11, .8); }
+  #screen > .pa { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; height: auto; min-height: 100vh; .stage-left, aside { min-height: max-content; } aside { border: 0; border-top: 1px solid var(--line); } }
+  #screen > .pa-setup { .place { margin-top: 1.2em; } .level { min-height: 0; } .list { overflow: visible; } aside footer { position: sticky; bottom: 0; margin: 0 calc(var(--pad) * -.75) calc(var(--pad) * -.8); padding: .8em calc(var(--pad) * .75); background: #171311; } }
+  #screen > .pa-result { .chart { flex: none; height: 240px; } .stage-left footer { margin-top: 0; } }
+}
+@media (max-width: 720px) { #screen > .pa-result { .tables { grid-template-columns: 1fr; gap: 1em; } [data-body=events] { flex-direction: column; } } #screen > .pa-history .battles button { grid-template-columns: 4.6em 5em 1fr 4em; .date, span:nth-of-type(2) { display: none; } } }
+@media (prefers-reduced-motion: reduce) { #screen > .pa, #screen > .pa * { animation: none !important; transition: none !important; } }

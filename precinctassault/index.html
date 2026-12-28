@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precinct Assault</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/menu.css">
+<script type="importmap">{ "imports": { "three": "./lib/three/build/three.module.js", "three/addons/": "./lib/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="overlay"></canvas>
+
+<div id="hud" hidden>
+  <section id="mech" class="panel">
+    <div class="row"><b id="mode">YÜRÜYÜŞ</b><span id="status"></span></div>
+    <div class="bar hp"><i id="hp"></i><span id="hpText"></span></div>
+    <div class="bar en"><i id="en"></i><span>Enerji</span></div>
+  </section>
+  <section id="match">
+    <div id="hqs">
+      <div class="hq red"><span>Karargâhımız</span><div class="bar sh"><i id="sh0"></i></div><div class="bar"><i id="hq0"></i></div></div>
+      <div class="mid"><time id="timer">00:00</time><div id="sky"></div></div>
+      <div class="hq blue"><span>Düşman karargâhı</span><div class="bar sh"><i id="sh1"></i></div><div class="bar"><i id="hq1"></i></div></div>
+    </div>
+    <div id="mega"></div>
+    <div id="notes" role="status"></div>
+  </section>
+  <section id="res" class="panel"></section>
+  <section id="army" class="panel"></section>
+  <section id="weapons" class="panel"></section>
+  <section id="mini" class="panel"><canvas id="minimap" width="220" height="360"></canvas></section>
+  <div id="radio" hidden><b></b><span></span></div>
+  <div id="prompt" hidden></div>
+  <div id="hurt"></div>
+</div>
+
+<div id="bigmap" class="panel" hidden><canvas id="bigcanvas"></canvas><aside id="mapside"></aside></div>
+<div id="command" class="panel" hidden></div>
+<div id="screen"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
